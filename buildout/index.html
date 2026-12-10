@@ -91,7 +91,7 @@ function signInForm(note = "") {
   $("#bar").hidden = true;
   main.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">
     <h2>Sign in</h2>
-    <p class="muted">Use the same email and PIN as the hub. ${esc(note)}</p>
+    <p class="muted">Use the same email and PIN as the hub. First time, or forgot your PIN? <a href="../app/">Sign in at the hub</a> (it emails a code and sets your PIN), then come back here. ${esc(note)}</p>
     <form id="pinForm">
       <label>Email<input type="email" id="em" autocomplete="email" required></label><br>
       <label>PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" required></label><br>
