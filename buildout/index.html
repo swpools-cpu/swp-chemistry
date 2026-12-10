@@ -83,7 +83,7 @@ async function call(body) {
   });
   const d = await r.json().catch(() => ({}));
   if (r.status === 403) throw new Error("not_office");
-  if (!r.ok) { const e = new Error(d.error || "error"); e.data = d; throw e; }
+  if (!r.ok) { const e = new Error(d.detail || d.error || "error"); e.data = d; throw e; }
   return d;
 }
 
@@ -180,6 +180,12 @@ function render() {
     <label>Special access instructions (copied to every work order)<textarea data-f="access_instructions">${esc(s.access_instructions || "")}</textarea></label>
   </div></div>
 
+  <div class="card"><h2>Gate and access</h2><div class="grid">
+    <label class="check"><input type="checkbox" data-f="gated_community" ${s.gated_community ? "checked" : ""}> Gated community</label>
+    <label>Gate code<input data-f="gate_code" value="${esc(s.gate_code || "")}"></label>
+    <label>Fence code<input data-f="fence_code" value="${esc(s.fence_code || "")}"></label>
+  </div></div>
+
   <div class="card"><h2>Inspections</h2><div class="chips">${INSPECTIONS.map((i) => `<label><input type="checkbox" data-insp="${esc(i)}" ${(s.inspections || []).includes(i) ? "checked" : ""}> ${esc(i)}</label>`).join("")}</div>
     <p class="muted">How inspections get into JobNimbus is still to be decided.</p></div>
 
@@ -188,8 +194,6 @@ function render() {
     <label>Spa gallons<input inputmode="numeric" data-p="spa_gallons" value="${esc(p.spa_gallons ?? "")}"></label>
     <label>Sanitizer<select data-p="sanitizer_type">${["", "Salt", "Chlorine"].map((o) => `<option ${o === (p.sanitizer_type || "") ? "selected" : ""}>${o}</option>`).join("")}</select></label>
     <label>Filter type<select data-p="filter_type">${["", "Cartridge", "DE", "Sand"].map((o) => `<option ${o === (p.filter_type || "") ? "selected" : ""}>${o}</option>`).join("")}</select></label>
-    <label>Fittings<input data-p="fittings" value="${esc(p.fittings || "")}"></label>
-    <label>Grout<input data-p="grout" value="${esc(p.grout || "")}"></label>
   </div>
   <p class="muted" style="margin-bottom:0">${[["Size", p.dimensions], ["Depth", p.depth], ["Perimeter", p.perimeter], ["Spa", p.spa_dimensions], ["Features", p.features]].filter((x) => x[1]).map(([k, v]) => `<b>${k}:</b> ${esc(v)}`).join(" · ") || "No Pool Specs page found on the estimate."}</p>
   ${me?.owner && draws.length ? `<details style="margin-top:8px"><summary>Draw schedule from the contract</summary><table class="draws">${draws.map((d) => `<tr><td>${esc(d.label)}</td><td>${d.pct}%</td><td>$${Number(d.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td></tr>`).join("")}</table></details>` : ""}
@@ -220,6 +224,8 @@ function render() {
     <details><summary>${pv.tasks.length} tasks</summary><ul>${pv.tasks.map((t) => `<li>${esc(fmt(t.date))}: ${esc(t.name)} → ${esc(t.assignee)}</li>`).join("")}</ul></details>
     <details><summary>Job fields written back</summary><ul>${Object.entries(pv.jobFields).filter(([, v]) => v !== null && v !== "").map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join("")}</ul></details>
     ${s.status === "approved" ? `<p><span class="pill ok">Approved by ${esc(s.approved_by)}</span> Building in JobNimbus is the next step.</p>` : ""}
+    ${s.status === "built" ? `<p><span class="pill ok">Built in JobNimbus${s.prefill_log?.built?.at ? ` ${esc(fmt(String(s.prefill_log.built.at).slice(0, 10)))}` : ""}</span></p>` : ""}
+    ${(s.status === "approved" || s.status === "built") && (me?.owner || me?.can_approve) ? `<p><button class="btn" id="buildBtn">${s.status === "built" ? "Update JobNimbus" : "Build in JobNimbus"}</button> <span class="muted">${s.status === "built" ? "Adds only what's missing and rewrites the job fields. Nothing already built is duplicated." : "Creates the work orders, tasks, material order and job fields above."}</span></p><div id="buildResult"></div>` : ""}
     ${s.status === "complete" && me?.can_approve ? `<p><button class="btn" id="approveBtn">Approve</button> <span class="muted">Any change after approving needs a new approval.</span></p>` : ""}
     ${s.status === "complete" && !me?.can_approve ? `<p class="muted">Waiting for ${esc(s.salesperson_name || "the salesperson")} to approve.</p>` : ""}
   </div>`;
@@ -229,6 +235,20 @@ function render() {
     if (dirty) return msg("Save your changes first.");
     if (!confirm("Approve this buildout? It will be built in JobNimbus.")) return;
     try { state = await call({ action: "approve", id: state.sheet.id }); render(); msg("Approved"); } catch (err) { msg(err.message); }
+  };
+  const bb = $("#buildBtn");
+  if (bb) bb.onclick = async () => {
+    if (dirty) return msg("Save your changes first.");
+    const built = state.sheet.status === "built";
+    if (!confirm(built ? "Update JobNimbus? Only what's missing is added; the job fields are rewritten." : `Post to JobNimbus? This creates ${pv.workOrders.length ? "the work orders, " : ""}${pv.tasks.length} tasks${pv.materialOrders.length ? ", the equipment material order" : ""} and the job fields.`)) return;
+    bb.disabled = true; msg("Building in JobNimbus… this can take a minute.");
+    try {
+      const r = await call({ action: "build", id: state.sheet.id });
+      const lines = [`${r.workOrders.length} work orders created`, `${r.tasks.length} tasks created`, r.materialOrder ? `material order #${r.materialOrder.number ?? ""} created` : null, "job fields updated"].filter(Boolean);
+      state = await call({ action: "get", id: state.sheet.id }); render();
+      $("#buildResult").innerHTML = `<p><b>Done:</b> ${esc(lines.join(", "))}.</p>${r.skipped?.length ? `<details><summary>${r.skipped.length} skipped</summary><ul>${r.skipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}`;
+      msg("Built in JobNimbus");
+    } catch (err) { bb.disabled = false; msg(`Not built (${err.message}). Nothing is duplicated if you try again.`); }
   };
   $("#doneBtn").textContent = s.status === "draft" ? "Mark complete" : "Save";
   $("#doneBtn").hidden = s.status !== "draft";
