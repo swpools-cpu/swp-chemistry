@@ -136,6 +136,7 @@ async function showList() {
   };
 }
 
+const fmt = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "";
 const statusPill = (s) => `<span class="pill ${s === "complete" || s === "approved" || s === "built" ? "ok" : ""}">${esc({ draft: "Draft", complete: "Complete, waiting for approval", approved: "Approved", built: "Built in JobNimbus" }[s] || s)}</span>`;
 
 function subOptions(st) {
@@ -149,7 +150,7 @@ function subOptions(st) {
 const dayOptions = (v) => `<option value="">Days…</option>` + Array.from({ length: 15 }, (_, i) => i + 1).map((n) => `<option ${n === v ? "selected" : ""}>${n}</option>`).join("");
 
 function render() {
-  const { sheet: s, stages, missing, me } = state;
+  const { sheet: s, stages, missing, me, preview: pv } = state;
   const p = s.pool_info || {};
   const lines = s.prefill_log?.lines || {};
   $("#title").textContent = `#${s.job_number} ${s.job_name}`;
@@ -209,8 +210,26 @@ function render() {
         <div class="days">${st.stage_key === "equipment_mo" ? "" : `<select data-s="days">${dayOptions(st.days)}</select>`}</div>
       </div>`;
     }).join("")}
+  </div>
+  <div class="card" id="previewCard"><h2>Preview: what gets built in JobNimbus</h2>
+    ${s.status === "draft" ? `<p class="muted">Mark the sheet complete when it's filled in. ${esc(s.salesperson_name || "The salesperson")} then approves this preview, and only then is anything created in JobNimbus.</p>` : ""}
+    ${pv.warnings.length ? `<ul class="missing">${pv.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+    <p><b>${pv.workOrders.length} work orders</b>${pv.finish ? ` · last stage ends <b>${esc(fmt(pv.finish))}</b>` : ""}</p>
+    <ul>${pv.workOrders.map((w) => `<li>${esc(w.name)} → ${esc(w.sub || "no sub yet")}${w.start ? ` · ${esc(fmt(w.start))}${w.end !== w.start ? ` to ${esc(fmt(w.end))}` : ""}` : " · no date yet"}${w.hold ? ` <span class="pill warn">${esc(w.hold)}</span>` : ""}</li>`).join("")}</ul>
+    ${pv.materialOrders.map((m) => `<p><b>Material order:</b> ${esc(m.name)} from ${esc(m.supplier || "?")} (${m.lines} lines, same as today)</p>`).join("")}
+    <details><summary>${pv.tasks.length} tasks</summary><ul>${pv.tasks.map((t) => `<li>${esc(fmt(t.date))}: ${esc(t.name)} → ${esc(t.assignee)}</li>`).join("")}</ul></details>
+    <details><summary>Job fields written back</summary><ul>${Object.entries(pv.jobFields).filter(([, v]) => v !== null && v !== "").map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join("")}</ul></details>
+    ${s.status === "approved" ? `<p><span class="pill ok">Approved by ${esc(s.approved_by)}</span> Building in JobNimbus is the next step.</p>` : ""}
+    ${s.status === "complete" && me?.can_approve ? `<p><button class="btn" id="approveBtn">Approve</button> <span class="muted">Any change after approving needs a new approval.</span></p>` : ""}
+    ${s.status === "complete" && !me?.can_approve ? `<p class="muted">Waiting for ${esc(s.salesperson_name || "the salesperson")} to approve.</p>` : ""}
   </div>`;
   main.querySelectorAll("input,select,textarea").forEach((el) => el.addEventListener("change", () => { dirty = true; msg("Unsaved changes"); if (el.dataset.s === "include") el.closest(".stage").classList.toggle("off", !el.checked); }));
+  const ab = $("#approveBtn");
+  if (ab) ab.onclick = async () => {
+    if (dirty) return msg("Save your changes first.");
+    if (!confirm("Approve this buildout? It will be built in JobNimbus.")) return;
+    try { state = await call({ action: "approve", id: state.sheet.id }); render(); msg("Approved"); } catch (err) { msg(err.message); }
+  };
   $("#doneBtn").textContent = s.status === "draft" ? "Mark complete" : "Save";
   $("#doneBtn").hidden = s.status !== "draft";
 }
