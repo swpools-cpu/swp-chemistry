@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buildout Sheet · SWP Hub</title>
+<link rel="icon" href="../app/icon-192.png">
+<style>
+  :root { --navy:#0b2d4a; --blue:#1f6fb2; --line:#d9e1ea; --bg:#f4f7fa; --warn:#b4570b; --ok:#1d7a46; --muted:#5b6b7b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#132233; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header a, header button.link { color:#cfe3f5; font-size:14px; background:none; border:0; cursor:pointer; text-decoration:none; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .card h2 { font-size:16px; margin:0 0 10px; color:var(--navy); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; }
+  label { display:block; font-size:13px; color:var(--muted); }
+  label > input, label > select, label > textarea { display:block; width:100%; margin-top:3px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  textarea { min-height:70px; resize:vertical; }
+  .check { display:flex; align-items:center; gap:8px; font-size:15px; color:#132233; }
+  .check input { width:20px; height:20px; }
+  button.btn { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--blue); background:var(--blue); color:#fff; cursor:pointer; }
+  button.btn.alt { background:#fff; color:var(--blue); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); font-size:13px; }
+  .pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; background:#e7eef6; color:var(--navy); }
+  .pill.warn { background:#fdebd9; color:var(--warn); }
+  .pill.ok { background:#dff3e7; color:var(--ok); }
+  .stage { border-top:1px solid var(--line); padding:10px 0; display:grid; grid-template-columns: 28px 1fr 220px 90px; gap:8px; align-items:start; }
+  .stage:first-of-type { border-top:0; }
+  .stage.off { opacity:.55; }
+  .stage .name { font-weight:600; }
+  .stage select { width:100%; font:inherit; padding:7px; border:1px solid var(--line); border-radius:7px; }
+  details summary { cursor:pointer; color:var(--blue); font-size:13px; }
+  details ul { margin:6px 0 0 18px; padding:0; font-size:13px; color:#334; }
+  .missing li { color:var(--warn); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .list a { display:flex; justify-content:space-between; gap:10px; padding:12px 4px; border-top:1px solid var(--line); color:inherit; text-decoration:none; }
+  .list a:first-child { border-top:0; }
+  .bar { position:sticky; bottom:0; background:#fff; border-top:1px solid var(--line); padding:10px 16px; display:flex; gap:10px; justify-content:flex-end; align-items:center; }
+  #msg { flex:1; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips label { display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:20px; padding:6px 10px; color:#132233; font-size:14px; }
+  table.draws { border-collapse:collapse; font-size:14px; } table.draws td { padding:3px 12px 3px 0; }
+  @media (max-width:700px){ .stage { grid-template-columns: 28px 1fr; } .stage .sub, .stage .days { grid-column: 2; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Buildout Sheet</h1>
+  <a href="./" id="toList" hidden>All sheets</a>
+  <a href="../app/">Hub</a>
+  <button class="link" id="signOut" hidden>Sign out</button>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+<div class="bar" id="bar" hidden>
+  <span id="msg"></span>
+  <button class="btn alt" id="saveBtn">Save</button>
+  <button class="btn" id="doneBtn">Mark complete</button>
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const URL_ = "https://rfccmwkurbtxthvplkiv.supabase.co";
+const KEY = "sb_publishable_fWlbVXQjH5IJ4gnO2vrNIw_LqXxJqNd";
+// Same project + default storage key as the hub app, so a hub sign-in carries over on this site.
+const sb = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const INSPECTIONS = ["Layout", "Belly Steel Bond", "Rough Electrical", "Code Plumbing", "Deck Steel Bond", "Pre-Water", "Final"];
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const main = $("#main");
+let state = null, allSubs = [];
+
+async function call(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("signin");
+  const r = await fetch(`${URL_}/functions/v1/buildout`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: KEY, Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 403) throw new Error("not_office");
+  if (!r.ok) { const e = new Error(d.error || "error"); e.data = d; throw e; }
+  return d;
+}
+
+function signInForm(note = "") {
+  $("#bar").hidden = true;
+  main.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">
+    <h2>Sign in</h2>
+    <p class="muted">Use the same email and PIN as the hub. ${esc(note)}</p>
+    <form id="pinForm">
+      <label>Email<input type="email" id="em" autocomplete="email" required></label><br>
+      <label>PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" required></label><br>
+      <button class="btn" type="submit">Sign in</button> <span id="err" class="muted"></span>
+    </form></div>`;
+  $("#em").value = localStorage.getItem("swp_last_email") || "";
+  $("#pinForm").onsubmit = async (e) => {
+    e.preventDefault();
+    $("#err").textContent = "Signing in…";
+    try {
+      const email = $("#em").value.trim();
+      const { data, error } = await sb.functions.invoke("pin-login", { body: { action: "login", email, pin: $("#pin").value.replace(/\D/g, "") } });
+      if (error || !data?.token_hash) throw new Error("That did not work. Try again.");
+      const v = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+      if (v.error) throw new Error("That did not work. Try again.");
+      localStorage.setItem("swp_last_email", email);
+      route();
+    } catch (err) { $("#err").textContent = err.message; }
+  };
+}
+
+async function showList() {
+  $("#title").textContent = "Buildout Sheets";
+  $("#toList").hidden = true; $("#bar").hidden = true;
+  const { sheets } = await call({ action: "list" });
+  main.innerHTML = `<div class="card"><h2>Start a sheet</h2>
+      <form id="newForm" class="row"><label style="flex:1">Job number<input id="jobNo" inputmode="numeric" placeholder="e.g. 1666"></label>
+      <button class="btn" type="submit" style="margin-top:16px">Create from contract</button></form>
+      <p class="muted" id="newMsg">Pulls the approved estimate and its Pool Specs page. Nothing is sent to JobNimbus.</p></div>
+    <div class="card"><h2>Open sheets</h2><div class="list">${sheets.length ? sheets.map((s) => `
+      <a href="?id=${s.id}"><span><b>#${esc(s.job_number)} ${esc(s.job_name)}</b><br><span class="muted">${esc(s.job_type)} · ${esc(s.salesperson_name || "no salesperson")}</span></span>
+      <span>${statusPill(s.status)}</span></a>`).join("") : `<p class="muted">No sheets yet.</p>`}</div></div>`;
+  $("#newForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const n = $("#jobNo").value.trim(); if (!n) return;
+    $("#newMsg").textContent = "Reading the contract and Pool Specs… this can take 20 to 40 seconds.";
+    try { const d = await call({ action: "create", job_number: n }); location.search = `?id=${d.sheet.id}`; }
+    catch (err) {
+      if (err.data?.error === "already_exists") location.search = `?id=${err.data.id}`;
+      else $("#newMsg").textContent = err.data?.error === "job_not_found" ? "No job with that number." : `Could not create it (${err.message}).`;
+    }
+  };
+}
+
+const statusPill = (s) => `<span class="pill ${s === "complete" || s === "approved" || s === "built" ? "ok" : ""}">${esc({ draft: "Draft", complete: "Complete, waiting for approval", approved: "Approved", built: "Built in JobNimbus" }[s] || s)}</span>`;
+
+function subOptions(st) {
+  const def = state.defaults.find((d) => d.stage_key === st.stage_key) || {};
+  const top = [def.default_sub, ...(def.alt_subs || [])].filter(Boolean);
+  const rest = allSubs.filter((s) => !top.includes(s));
+  const cur = st.sub_name && !top.includes(st.sub_name) && !rest.includes(st.sub_name) ? [st.sub_name] : [];
+  const opt = (s) => `<option ${s === st.sub_name ? "selected" : ""}>${esc(s)}</option>`;
+  return `<option value="">Pick a sub…</option>${[...top, ...cur].map(opt).join("")}${rest.length ? `<option disabled>──────────</option>${rest.map(opt).join("")}` : ""}`;
+}
+const dayOptions = (v) => `<option value="">Days…</option>` + Array.from({ length: 15 }, (_, i) => i + 1).map((n) => `<option ${n === v ? "selected" : ""}>${n}</option>`).join("");
+
+function render() {
+  const { sheet: s, stages, missing, me } = state;
+  const p = s.pool_info || {};
+  const lines = s.prefill_log?.lines || {};
+  $("#title").textContent = `#${s.job_number} ${s.job_name}`;
+  $("#toList").hidden = false; $("#bar").hidden = false;
+  const remodel = s.job_type === "Remodel";
+  const draws = p.draws ? Object.values(p.draws) : [];
+  main.innerHTML = `
+  <div class="card"><div class="row" style="justify-content:space-between">
+    <div><b>${esc(s.job_type)}</b> · Salesperson: <b>${esc(s.salesperson_name || "none on the estimate")}</b></div>${statusPill(s.status)}</div>
+    <p class="muted" style="margin:6px 0 0">Filled from the approved estimate${s.prefill_log?.estimate ? ` #${esc(s.prefill_log.estimate.number)}` : ""}. Fill in what you know; blanks don't stop anything except where noted. Nothing goes to JobNimbus until the salesperson approves the preview.</p></div>
+
+  ${missing.length ? `<div class="card"><h2>Still needed</h2><ul class="missing">${missing.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>` : `<div class="card"><span class="pill ok">Everything needed is filled in</span></div>`}
+
+  <div class="card"><h2>Job</h2><div class="grid">
+    <label>Start date<input type="date" data-f="start_date" value="${esc(s.start_date || "")}"></label>
+    ${remodel ? `<label class="check"><input type="checkbox" data-f="leak_detection_needed" ${s.leak_detection_needed ? "checked" : ""}> Leak detection needed</label>
+      <label>Leak detection date<input type="date" data-f="leak_detection_date" value="${esc(s.leak_detection_date || "")}"></label>
+      <label class="check"><input type="checkbox" data-f="replaster" ${s.replaster ? "checked" : ""}> Pool is being replastered</label>` : `
+      <label>DigTess number<input data-f="dig_tess" value="${esc(s.dig_tess || "")}"></label>`}
+    <label class="check"><input type="checkbox" data-f="permit_needed" ${s.permit_needed ? "checked" : ""}> Permit needed</label>
+    <label>Pool permit number<input data-f="pool_permit" value="${esc(s.pool_permit || "")}"></label>
+    <label>Structure permit number<input data-f="structure_permit" value="${esc(s.structure_permit || "")}"></label>
+  </div></div>
+
+  <div class="card"><h2>Notes</h2><div class="grid" style="grid-template-columns:1fr 1fr">
+    <label>Sales notes<textarea data-f="sales_notes">${esc(s.sales_notes || "")}</textarea></label>
+    <label>Special access instructions (copied to every work order)<textarea data-f="access_instructions">${esc(s.access_instructions || "")}</textarea></label>
+  </div></div>
+
+  <div class="card"><h2>Inspections</h2><div class="chips">${INSPECTIONS.map((i) => `<label><input type="checkbox" data-insp="${esc(i)}" ${(s.inspections || []).includes(i) ? "checked" : ""}> ${esc(i)}</label>`).join("")}</div>
+    <p class="muted">How inspections get into JobNimbus is still to be decided.</p></div>
+
+  <div class="card"><h2>Pool info</h2><div class="grid">
+    <label>Pool gallons<input inputmode="numeric" data-p="pool_gallons" value="${esc(p.pool_gallons ?? "")}"></label>
+    <label>Spa gallons<input inputmode="numeric" data-p="spa_gallons" value="${esc(p.spa_gallons ?? "")}"></label>
+    <label>Sanitizer<select data-p="sanitizer_type">${["", "Salt", "Chlorine"].map((o) => `<option ${o === (p.sanitizer_type || "") ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+    <label>Filter type<select data-p="filter_type">${["", "Cartridge", "DE", "Sand"].map((o) => `<option ${o === (p.filter_type || "") ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+    <label>Fittings<input data-p="fittings" value="${esc(p.fittings || "")}"></label>
+    <label>Grout<input data-p="grout" value="${esc(p.grout || "")}"></label>
+  </div>
+  <p class="muted" style="margin-bottom:0">${[["Size", p.dimensions], ["Depth", p.depth], ["Perimeter", p.perimeter], ["Spa", p.spa_dimensions], ["Features", p.features]].filter((x) => x[1]).map(([k, v]) => `<b>${k}:</b> ${esc(v)}`).join(" · ") || "No Pool Specs page found on the estimate."}</p>
+  ${me?.owner && draws.length ? `<details style="margin-top:8px"><summary>Draw schedule from the contract</summary><table class="draws">${draws.map((d) => `<tr><td>${esc(d.label)}</td><td>${d.pct}%</td><td>$${Number(d.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td></tr>`).join("")}</table></details>` : ""}
+  </div>
+
+  <div class="card"><h2>Stages</h2>
+    <p class="muted">Each checked stage gets its work order (to the sub) and its tasks (to the salesperson). Days set how long the stage takes; stages chain one after another from the start date.</p>
+    ${stages.map((st) => {
+      const ls = lines[st.stage_key] || [];
+      return `<div class="stage ${st.include ? "" : "off"}" data-id="${st.id}">
+        <input type="checkbox" data-s="include" ${st.include ? "checked" : ""} style="width:20px;height:20px;margin-top:4px">
+        <div><div class="name">${esc(st.name)}</div>
+          ${st.flag ? `<span class="pill warn">${esc(st.flag)}</span> ` : ""}
+          ${!st.makes_work_order ? `<span class="muted">Task only, no work order</span>` : ""}
+          ${ls.length ? `<details><summary>${ls.length} contract line${ls.length > 1 ? "s" : ""}${st.estimate_section ? ` · ${esc(st.estimate_section)}` : ""}</summary><ul>${ls.map((l) => `<li>${esc(l.name)}</li>`).join("")}</ul></details>` : st.include ? `<span class="muted">No contract lines</span>` : ""}
+        </div>
+        <div class="sub">${st.makes_work_order || st.sub_name ? `<select data-s="sub_name">${subOptions(st)}</select>` : ""}</div>
+        <div class="days">${st.stage_key === "equipment_mo" ? "" : `<select data-s="days">${dayOptions(st.days)}</select>`}</div>
+      </div>`;
+    }).join("")}
+  </div>`;
+  main.querySelectorAll("input,select,textarea").forEach((el) => el.addEventListener("change", () => { dirty = true; msg("Unsaved changes"); if (el.dataset.s === "include") el.closest(".stage").classList.toggle("off", !el.checked); }));
+  $("#doneBtn").textContent = s.status === "draft" ? "Mark complete" : "Save";
+  $("#doneBtn").hidden = s.status !== "draft";
+}
+
+let dirty = false;
+const msg = (t) => { $("#msg").textContent = t; };
+function collect() {
+  const sheet = {}, pool = {};
+  main.querySelectorAll("[data-f]").forEach((el) => { sheet[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; });
+  main.querySelectorAll("[data-p]").forEach((el) => { const v = el.value.trim(); pool[el.dataset.p] = /gallons/.test(el.dataset.p) ? (v ? Number(v.replace(/,/g, "")) : null) : v || null; });
+  sheet.pool_info = pool;
+  sheet.inspections = [...main.querySelectorAll("[data-insp]:checked")].map((el) => el.dataset.insp);
+  const stages = [...main.querySelectorAll(".stage")].map((row) => {
+    const o = { id: row.dataset.id, include: $("[data-s=include]", row).checked, days: $("[data-s=days]", row)?.value ? Number($("[data-s=days]", row).value) : null };
+    if (!$("[data-s=days]", row)) delete o.days;
+    const sub = $("[data-s=sub_name]", row); if (sub) o.sub_name = sub.value || null;
+    return o;
+  });
+  return { sheet, stages };
+}
+async function save(extra = {}) {
+  msg("Saving…");
+  const b = collect(); Object.assign(b.sheet, extra);
+  try { state = await call({ action: "save", id: state.sheet.id, ...b }); dirty = false; render(); msg(extra.status === "complete" ? "Marked complete. The salesperson reviews the preview next." : "Saved"); }
+  catch (err) { msg(`Not saved (${err.message}). Try again.`); }
+}
+$("#saveBtn").onclick = () => save();
+$("#doneBtn").onclick = () => {
+  const m = state.missing.filter((x) => !/^(Pool gallons|Filter type)$/.test(x));
+  if (m.length && !confirm(`Still blank:\n• ${m.join("\n• ")}\n\nMark complete anyway? Blanks can be filled in later.`)) return;
+  save({ status: "complete" });
+};
+window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+$("#signOut").onclick = async () => { await sb.auth.signOut(); route(); };
+
+async function route() {
+  const { data: { session } } = await sb.auth.getSession();
+  $("#signOut").hidden = !session;
+  if (!session) return signInForm();
+  const id = new URLSearchParams(location.search).get("id");
+  try {
+    if (id) {
+      const [st, sb_] = await Promise.all([call({ action: "get", id }), allSubs.length ? null : call({ action: "subs" }).catch(() => null)]);
+      if (sb_) allSubs = sb_.subs || [];
+      state = st; render();
+    }
+    else await showList();
+  } catch (err) {
+    if (err.message === "signin") return signInForm();
+    if (err.message === "not_office") return signInForm("This page is for the office and owners.");
+    main.innerHTML = `<div class="card"><p>Something went wrong (${esc(err.message)}). <a href="./">Back to the list</a></p></div>`;
+  }
+}
+route();
+</script>
+</body>
+</html>
