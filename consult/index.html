@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Remodel Consultation · SWP Hub</title>
+<title>Consultation · SWP Hub</title>
 <link rel="icon" href="../app/icon-192.png">
 <style>
   :root { --navy:#0b2d4a; --blue:#1f6fb2; --line:#d9e1ea; --bg:#f4f7fa; --warn:#b4570b; --ok:#1d7a46; --muted:#5b6b7b; }
@@ -59,12 +59,16 @@
   .seg { display:flex; gap:6px; flex-wrap:wrap; margin-top:3px; }
   .seg label { white-space:nowrap; display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:20px; padding:7px 12px; color:#132233; font-size:14px; cursor:pointer; }
   .seg input { margin:0; }
+  .fd { display:inline-block; font-size:11px; padding:1px 6px; border-radius:10px; background:#e6f0fb; color:var(--blue); margin-left:4px; vertical-align:middle; }
+  .files div.f { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .files div.f:first-child { border-top:0; }
+  .revs a, .revs b { margin-right:10px; }
   @media (max-width:700px){ .tl, .tl.owner { grid-template-columns: 30px 1fr 90px; } .tl .money, .tl .uomcol { display:none; } .rep { grid-template-columns: 1fr 70px 34px; } .rep .u, .rep .n { display:none; } }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="title">Remodel Consultation</h1>
+  <h1 id="title">Consultation</h1>
   <a href="./" id="toList" hidden>All consultations</a>
   <a href="../app/">Hub</a>
   <button class="link" id="signOut" hidden>Sign out</button>
@@ -134,23 +138,29 @@ const STATUS = { started: "Started", ready: "Ready for estimate", drafted: "Esti
 const pill = (s) => `<span class="pill ${s === "drafted" || s === "sent" ? "ok" : s === "ready" ? "warn" : ""}">${esc(STATUS[s] || s)}</span>`;
 
 async function showList() {
-  $("#title").textContent = "Remodel Consultations";
+  $("#title").textContent = "Consultations";
   $("#toList").hidden = true; $("#bar").hidden = true;
   const { sheets } = await call({ action: "list" });
   main.innerHTML = `<div class="card"><h2>Start a consultation</h2>
-      <form id="newForm" class="row"><label style="flex:1">JobNimbus job number<input id="jobNo" inputmode="numeric" placeholder="e.g. 1732"></label>
+      <form id="newForm" class="row"><label style="flex:1">JobNimbus job number<input id="jobNo" inputmode="numeric" placeholder="e.g. 1714"></label>
+      <div><span class="muted">Type</span><div class="seg"><label><input type="radio" name="newType" value="new_pool" checked> New pool</label><label><input type="radio" name="newType" value="remodel"> Remodel</label></div></div>
       <button class="btn" type="submit">Start</button></form>
       <p class="muted" id="newMsg">Opens a sheet for the lead. Nothing is sent to JobNimbus.</p></div>
     <div class="card"><h2>Open consultations</h2><div class="list">${sheets.length ? sheets.map((s) => `
-      <a href="?id=${s.id}"><span><b>#${esc(s.job_number)} ${esc(s.job_name)}</b><br><span class="muted">${esc(s.job_address || "")}${s.assigned_name ? ` · with ${esc(s.assigned_name)}` : ""} · updated ${new Date(s.updated_at).toLocaleDateString()} by ${esc(s.updated_by || "")}</span></span>
+      <a href="?id=${s.id}"><span><b>#${esc(s.job_number)} ${esc(s.job_name)}</b> <span class="pill">${s.sheet_type === "new_pool" ? "New pool" : "Remodel"} · Rev ${esc(s.revision || 1)}</span><br><span class="muted">${esc(s.job_address || "")}${s.assigned_name ? ` · with ${esc(s.assigned_name)}` : ""} · updated ${new Date(s.updated_at).toLocaleDateString()} by ${esc(s.updated_by || "")}</span></span>
       <span>${pill(s.status)}</span></a>`).join("") : `<p class="muted">None yet.</p>`}</div></div>`;
   $("#newForm").onsubmit = async (e) => {
     e.preventDefault();
     const n = $("#jobNo").value.trim(); if (!n) return;
     $("#newMsg").textContent = "Looking up the job…";
-    try { const d = await call({ action: "create", job_number: n }); location.search = `?id=${d.sheet.id}`; }
+    const type = $("input[name=newType]:checked").value;
+    try { const d = await call({ action: "create", job_number: n, sheet_type: type }); location.search = `?id=${d.sheet.id}`; }
     catch (err) {
-      if (err.data?.error === "already_exists") location.search = `?id=${err.data.id}`;
+      if (err.data?.error === "already_exists") {
+        const revs = err.data.sheets || [];
+        $("#newMsg").innerHTML = `This job already has ${revs.length === 1 ? "a sheet" : `${revs.length} sheets`}: ${revs.map((r) => `<a href="?id=${esc(r.id)}">Rev ${esc(r.revision)}</a>`).join(" · ")}. Open it, or <a href="#" id="newRev">start Rev ${Math.max(...revs.map((r) => r.revision)) + 1}</a> (a blank sheet; to copy a revision, open it and use "Copy to a new revision").`;
+        $("#newRev").onclick = async (ev) => { ev.preventDefault(); try { const d = await call({ action: "create", job_number: n, sheet_type: type, new_revision: true }); location.search = `?id=${d.sheet.id}`; } catch (e2) { $("#newMsg").textContent = `Could not start it (${e2.message}).`; } };
+      }
       else $("#newMsg").textContent = err.data?.error === "job_not_found" ? "No job with that number." : `Could not start it (${err.message}).`;
     }
   };
@@ -165,12 +175,11 @@ const F = {
   sel: (k, label, opts, hint = "") => ({ k, label, opts, hint, type: "sel" }),
 };
 const YN = [["yes", "Yes"], ["no", "No"]];
-const CARDS = [
+const REMODEL_CARDS = [
   { title: "The job", hint: "What the customer is asking for, in their words.", fields: [
     F.area("scope_request", "What is the customer asking for?"),
     F.seg("pool_spa", "Pool or pool and spa", [["pool", "Pool only"], ["pool_spa", "Pool and spa"]]),
     F.seg("replaster", "Replaster?", YN, "Turns on drain, prep, interior and the new-plaster start-up"),
-    F.seg("commercial", "Commercial / HOA?", YN),
     F.text("contact_onsite", "On-site contact / access"),
   ]},
   { title: "Measurements", hint: "Interior, prep and tile are priced per perimeter foot. Coping, demo and veneer are square feet.", fields: [
@@ -223,21 +232,133 @@ const CARDS = [
   ]},
 ];
 
+// New pool fields. Measurements come from the Pool Studio DXF and PDF (Claude fills them when asked; they show "from drawing").
+const NP_CARDS = [
+  { title: "The job", hint: "What the customer is asking for, in their words.", fields: [
+    F.area("scope_request", "What is the customer asking for?"),
+    F.seg("pool_spa", "Pool or pool and spa", [["pool", "Pool only"], ["pool_spa", "Pool and spa"]]),
+    F.text("contact_onsite", "On-site contact / access"),
+  ]},
+  { title: "Site", hint: "Soil, access and the dig.", fields: [
+    F.sel("soil_check", "Soil check", [["", "Not checked yet"], ["no", "No injections needed"], ["yes", "Injections needed"], ["maybe", "Not sure: ask"]]),
+    F.num("soil_pool_sf", "Soil injections, pool", "SF"),
+    F.num("soil_deck", "Soil injections, deck", "qty"),
+    F.sel("excavator", "Excavator", [["medium", "Medium"], ["small", "Small"], ["mini", "Mini"], ["micro", "Micro machine"], ["none", "None"]]),
+    F.sel("shuttle", "Dirt shuttle", [["", "None"], ["bobcat", "Bobcat"], ["track", "Track shuttle"]]),
+    F.num("shuttle_lf", "Shuttle distance", "ft", "Over 100' adds a charge"),
+    F.num("pregrade_hr", "Pre-grade", "hr"),
+    F.seg("long_haul", "Long haul-off?", YN),
+    F.seg("remove_ac", "Move an A/C unit?", YN),
+    F.seg("eq_pad", "Equipment pad?", YN),
+    F.num("stumps", "Stumps", "ea"),
+    F.num("trash_loads", "Trash loads", "ea"),
+    F.num("travel_days", "Travel days", "ea"),
+  ]},
+  { title: "Pool and spa", hint: "From the Pool Specs and Spa Specs boxes on the PDF.", fields: [
+    F.num("pool_perimeter", "Pool perimeter", "LF"),
+    F.num("pool_area_sf", "Pool area", "SF", "Picks the base dig size"),
+    F.num("depth_shallow", "Shallow depth", "ft"),
+    F.num("depth_deep", "Deepest point", "ft", "Each foot over 6' adds a charge"),
+    F.num("spa_perimeter", "Spa perimeter", "LF"),
+    F.num("spa_area_sf", "Spa area", "SF"),
+    F.num("gunite_cy", "Gunite", "CY", "20 yard minimum"),
+    F.num("bench_lf_over10", "Bench length over 10'", "LF"),
+    F.num("ledge_ft_over8", "Tanning ledge over 8'", "ft"),
+    F.num("extra_steps", "Extra steps", "ea"),
+    F.num("extra_drain_covers", "Extra drain covers", "ea"),
+  ]},
+  { title: "Raised walls and features", hint: "Raised bond beam heights and water features.", fields: [
+    F.num("rb6_lf", "Raised wall 6\"", "LF"), F.num("rb12_lf", "Raised wall 12\"", "LF"), F.num("rb18_lf", "Raised wall 18\"", "LF"),
+    F.num("rb24_lf", "Raised wall 24\"", "LF"), F.num("rb36_lf", "Raised wall 36\"", "LF"),
+    F.num("waterfall_pads", "Waterfall pads", "ea"), F.num("grotto", "Grotto", "ea"), F.num("button_boards", "Button boards", "ea"),
+    F.num("margarita_tables", "Margarita tables", "ea"),
+    F.seg("flash_forms", "Flash forms?", YN), F.seg("negative_edge", "Negative edge?", YN),
+  ]},
+  { title: "Plumbing", hint: "Run lengths from the plan (first 20' of each skimmer and the spa run are in the base).", fields: [
+    F.num("skimmers", "Skimmers", "ea"),
+    F.num("skim1_lf", "Skimmer 1 run", "LF"), F.num("skim2_lf", "Skimmer 2 run", "LF"),
+    F.num("main_drain_lf", "Main drain run", "LF"), F.num("bubbler_lf", "Bubblers run", "LF"),
+    F.num("spa_center_lf", "Spa run (to center)", "LF"), F.num("spa_drain_lf", "Spa drain run", "LF"), F.num("spa_fountain_lf", "Spa fountain run", "LF"),
+    F.num("wf_pumps", "Water feature pumps", "ea"),
+    F.num("wf_suction_lf", "Water feature suction", "LF"),
+    F.sel("wf_suction_size", "Suction size", [["2", "2\""], ["2.5", "2 1/2\""]]),
+    F.num("wf_return_lf", "Water feature return", "LF"),
+    F.num("fill_lf", "Fill line", "LF"),
+    F.num("diverters", "Diverters", "ea"), F.num("check_valves", "Check valves", "ea", "Blank = one for the chlorinator"), F.num("ball_valves", "Ball valves", "ea"),
+  ]},
+  { title: "Electrical", hint: "The base includes one light.", fields: [
+    F.num("light_conduit_lf", "Light conduit", "LF"), F.num("hv_conduit_lf", "High-voltage conduit", "LF"),
+    F.num("microbrites", "Pool lights (MicroBrite)", "ea"), F.num("spa_lights", "Spa lights", "ea"), F.num("transformers", "Transformers", "ea"),
+    F.seg("subpanel", "Subpanel?", YN),
+  ]},
+  { title: "Gas and code plumbing", hint: "Gas runs have a 65' minimum; DE backwash 50'.", fields: [
+    F.num("gas_heater_lf", "Gas line to heater", "LF"), F.num("gas_fire_lf", "Gas line to fire feature", "LF"), F.num("gas_grill_lf", "Gas line to grill", "LF"),
+    F.num("backwash_lf", "DE backwash line", "LF"), F.num("bores", "Bores", "ea"), F.seg("ptrap", "P-trap?", YN),
+  ]},
+  { title: "Equipment", hint: "Pentair. Defaults: one pump, C&C 520, natural gas heater, salt and chlorinator.", fields: [
+    F.sel("controller", "Controller", [["", "Default (i5PS with spa, i5P + salt cell without)"], ["i5ps", "i5PS"], ["i5ps_scg", "i5PS with salt cell"], ["i5p_scg", "i5P with salt cell"], ["lite_i5p", "IntelliCenter Lite i5P"], ["lite_i5ps", "IntelliCenter Lite i5PS"], ["none", "None"]]),
+    F.num("pumps", "Pumps", "ea"),
+    F.sel("filter", "Filter", [["cc520", "C&C 520"], ["cc420", "C&C 420"], ["de48", "DE 48"], ["none", "None"]]),
+    F.sel("heater", "Heater", [["ng", "400 natural gas"], ["lp", "400 propane"], ["none", "None"]]),
+    F.seg("salt", "Salt system", YN, "Skipped when the controller has a salt cell"),
+    F.seg("chlorinator", "Chlorinator", YN),
+    F.sel("cleaner", "Cleaner", [["", "None"], ["kreepy", "Kreepy Krauly (adds booster pump)"], ["aiper", "Aiper"], ["rebel", "Rebel"]]),
+    F.seg("blower", "Spa blower?", YN), F.seg("autofill", "Autofill?", YN), F.seg("surface_skimmer", "Surface skimmer?", YN),
+    F.num("sd12", "Sheer descents 12\"", "ea"), F.num("sd18", "Sheer descents 18\"", "ea"), F.num("sd60", "Sheer descents 60\"", "ea"),
+  ]},
+  { title: "Masonry", hint: "Tile in LF; coping, veneer and waterproofing in SF.", fields: [
+    F.sel("tile_level", "Waterline tile", [["L1", "Level 1"], ["L2", "Level 2 (porcelain or glass)"], ["none", "No tile"]]),
+    F.sel("coping_material", "Coping", [["Travertine Standard", "Travertine Standard"], ["Travertine Premium", "Travertine Premium"], ["Marble Standard", "Marble Standard"], ["Marble Premium", "Marble Premium"]]),
+    F.seg("coping_thickness", "Coping thickness", [["5cm", "5cm"], ["3cm", "3cm"]]),
+    F.num("coping_sf", "Coping", "SF"),
+    F.seg("veneer_stone", "Veneer (6x24)", [["Travertine", "Travertine"], ["Marble", "Marble"]]),
+    F.num("veneer_sf", "Veneer", "SF"),
+    F.num("waterproof_sf", "Waterproofing", "SF", "Blank = same as veneer"),
+    F.num("slurry_sf", "Slurry coat", "SF"),
+    F.seg("epoxy_grout", "Epoxy grout?", YN, "Required on 1x1, 1x2 porcelain and all glass"),
+    F.num("trim_lf", "Trim tile", "LF"),
+    F.num("moss_rock_tons", "Moss rock", "tons"),
+  ]},
+  { title: "Deck", hint: "Pavers have a 350 SF minimum.", fields: [
+    F.sel("deck_type", "Deck", [["", "No deck"], ["paver_l1", "Travertine pavers Level 1"], ["paver_l2", "Travertine pavers Level 2"], ["broom", "Broom finish concrete"], ["stamped", "Stamped concrete"], ["spray", "Spray deck"]]),
+    F.num("deck_sf", "Deck area", "SF"),
+    F.num("turn_down_lf", "12\" turn-down (concrete)", "LF"),
+    F.num("steps_lf", "Deck steps", "LF"),
+    F.num("drain_pipe_lf", "Deck drain pipe", "LF"), F.num("drain_connections", "Drain connections", "ea"),
+    F.num("mastic_lf", "Mastic (concrete)", "LF"), F.num("leaveouts_lf", "Leave-outs", "LF"),
+    F.seg("cushion_sand", "Cushion sand?", YN), F.seg("long_wheelbarrow", "Long wheelbarrow run?", YN),
+  ]},
+  { title: "Interior", hint: "Price the standard level until the homeowner picks.", fields: [
+    F.sel("finish_system", "Interior finish", [["SM", "Signature Matrix"], ["PS", "PS"], ["PM", "PM"], ["PebbleBrite", "PebbleBrite"], ["White", "White plaster"]]),
+    F.sel("finish_level", "Finish level", [["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"], ["4", "Level 4"]]),
+    F.text("colors", "Colors / products picked so far", "", true),
+  ]},
+  { title: "Commercial terms", hint: "Money stays with Corey and Christie.", owner: true, fields: [
+    F.area("payment_schedule", "Payment schedule", "New pool default 10 / 30 / 25 / 25 / 10. Confirm per job."),
+    F.text("discount", "Discount ($ or %)"),
+    F.text("pm_fee", "Project management fee", "Set per job from scope"),
+  ]},
+];
+
 function fieldHtml(f, d) {
   const v = d[f.k] ?? "";
+  const fd = (d._from_drawing || []).includes(f.k) ? ` <span class="fd" data-fd="${f.k}">from drawing</span>` : "";
   const hint = f.hint ? `<small>${esc(f.hint)}</small>` : "";
-  if (f.type === "num") return `<label>${esc(f.label)} (${esc(f.unit)})<input data-k="${f.k}" inputmode="decimal" value="${esc(v)}">${hint}</label>`;
-  if (f.type === "text") return `<label class="${f.wide ? "wide" : ""}">${esc(f.label)}<input data-k="${f.k}" value="${esc(v)}">${hint}</label>`;
-  if (f.type === "area") return `<label class="wide">${esc(f.label)}<textarea data-k="${f.k}">${esc(v)}</textarea>${hint}</label>`;
-  if (f.type === "sel") return `<label>${esc(f.label)}<select data-k="${f.k}">${f.opts.map(([val, t]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>${hint}</label>`;
-  if (f.type === "seg") return `<div><span class="muted">${esc(f.label)}</span><div class="seg">${f.opts.map(([val, t]) => `<label><input type="radio" name="${f.k}" data-k="${f.k}" value="${val}" ${String(v) === val ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>${f.hint ? `<small class="muted">${esc(f.hint)}</small>` : ""}</div>`;
+  if (f.type === "num") return `<label>${esc(f.label)} (${esc(f.unit)})${fd}<input data-k="${f.k}" inputmode="decimal" value="${esc(v)}">${hint}</label>`;
+  if (f.type === "text") return `<label class="${f.wide ? "wide" : ""}">${esc(f.label)}${fd}<input data-k="${f.k}" value="${esc(v)}">${hint}</label>`;
+  if (f.type === "area") return `<label class="wide">${esc(f.label)}${fd}<textarea data-k="${f.k}">${esc(v)}</textarea>${hint}</label>`;
+  if (f.type === "sel") return `<label>${esc(f.label)}${fd}<select data-k="${f.k}">${f.opts.map(([val, t]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>${hint}</label>`;
+  if (f.type === "seg") return `<div><span class="muted">${esc(f.label)}${fd}</span><div class="seg">${f.opts.map(([val, t]) => `<label><input type="radio" name="${f.k}" data-k="${f.k}" value="${val}" ${String(v) === val ? "checked" : ""}> ${esc(t)}</label>`).join("")}</div>${f.hint ? `<small class="muted">${esc(f.hint)}</small>` : ""}</div>`;
   return "";
 }
 
 function render() {
   const { sheet: s, me, team } = state;
   const d = s.data || {};
-  $("#title").textContent = `#${s.job_number} ${s.job_name}`;
+  const isNew = s.sheet_type === "new_pool";
+  const CARDS = isNew ? NP_CARDS : REMODEL_CARDS;
+  const revs = state.revisions || [];
+  $("#title").textContent = `#${s.job_number} ${s.job_name} · Rev ${s.revision || 1}`;
   $("#toList").hidden = false; $("#bar").hidden = false;
   $("#statusSel").value = s.status;
   const cc = s.companycam_project_id ? `<a href="https://app.companycam.com/projects/${esc(s.companycam_project_id)}" target="_blank">Photos in CompanyCam</a> · ` : "";
@@ -248,7 +369,19 @@ function render() {
         <span class="muted">${cc}<a href="https://app.jobnimbus.com/job/${esc(s.jn_job_id)}" target="_blank">Job in JobNimbus</a></span></div>
         <div>${pill(s.status)}</div>
       </div>
+      <div class="row" style="margin-top:10px;align-items:center">
+        <div><span class="muted">Sheet type</span><div class="seg"><label><input type="radio" name="sheetType" value="new_pool" ${isNew ? "checked" : ""}> New pool</label><label><input type="radio" name="sheetType" value="remodel" ${isNew ? "" : "checked"}> Remodel</label></div></div>
+        <div style="flex:1"><span class="muted">Revisions</span><div class="revs">${revs.map((r) => r.id === s.id ? `<b>Rev ${esc(r.revision)}</b>` : `<a href="?id=${esc(r.id)}">Rev ${esc(r.revision)}${r.estimate_number ? ` (#${esc(r.estimate_number)})` : ""}</a>`).join("")}</div></div>
+        <button class="btn alt small" id="newRevBtn">Copy to a new revision</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0">Each revision is its own sheet with its own draft estimate. A copy brings the measurements and choices; upload the new drawing to it.</p>
     </div>
+    <div class="card"><h2>Design files</h2><p class="hint">Upload the Pool Studio DXF and PDF here, then ask Claude in a thread to read them and fill in the sheet. Filled fields say "from drawing" until someone changes them.</p>
+      <div class="files" id="files"></div>
+      <div class="row" style="margin-top:8px"><input type="file" id="fileIn" accept=".dxf,.pdf,application/pdf" multiple style="font:inherit"><span class="muted" id="fileMsg"></span></div>
+    </div>
+    <div class="card"><h2>Talk it in</h2><p class="hint">Tap the box and use the microphone on your phone or iPad keyboard to talk through the consultation: measurements, what they want, site notes. Ask Claude to fill the sheet from it.</p>
+      <div class="grid"><label class="wide">Notes<textarea data-k="talk_notes" style="min-height:120px">${esc(d.talk_notes || "")}</textarea></label></div></div>
     <div class="card" id="assignCard">
       <h2>Who has it</h2>
       <p class="hint">Now with <b>${esc(s.assigned_name || "nobody")}</b>${s.assigned_note ? `: “${esc(s.assigned_note)}”` : ""}. Handing it off makes a JobNimbus task for that person with a link back here.</p>
@@ -268,15 +401,58 @@ function render() {
     ${me.owner ? `<div class="card"><h2>Estimate</h2><p class="hint" id="estHint">${s.estimate_number ? `Draft estimate <b>#${esc(s.estimate_number)}</b> is in JobNimbus. Review it there before sending.` : "Builds a Draft estimate in JobNimbus from the takeoff above, with today's price book prices. Lines that aren't in the JobNimbus catalog are listed on the estimate's internal note to add by hand."}</p>
       <button class="btn" id="draftBtn">${s.estimate_number ? "Build a new draft" : "Build draft estimate in JobNimbus"}</button> <span class="muted" id="draftMsg"></span></div>` : ""}
     <div class="card"><h2>History</h2><ul class="log">${(s.log || []).slice().reverse().map((l) => `<li>${new Date(l.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${esc(l.by)}: ${esc(l.what)}</li>`).join("")}</ul></div>`;
-  renderOthers(); renderOpen(); renderTakeoff();
-  // Field edits save on their own.
-  $$("[data-k]", main).forEach((el) => el.addEventListener(el.type === "radio" || el.tagName === "SELECT" ? "change" : "input", () => queue({ [el.dataset.k]: el.type === "radio" ? el.value : el.value })));
+  renderOthers(); renderOpen(); renderTakeoff(); renderFiles();
+  // Field edits save on their own. Changing a field Claude filled from the drawing drops its "from drawing" mark.
+  $$("[data-k]", main).forEach((el) => el.addEventListener(el.type === "radio" || el.tagName === "SELECT" ? "change" : "input", () => {
+    const k = el.dataset.k;
+    if (state.sheet.data._from_drawing?.includes(k)) { state.sheet.data._from_drawing = state.sheet.data._from_drawing.filter((x) => x !== k); $$(`[data-fd="${k}"]`).forEach((x) => x.remove()); }
+    queue({ [k]: el.value });
+  }));
+  $$("input[name=sheetType]").forEach((el) => el.onchange = async () => {
+    const to = el.value;
+    if (!confirm(`Switch this sheet to ${to === "new_pool" ? "New pool" : "Remodel"}? The takeoff list changes; what's typed in stays.`)) { render(); return; }
+    clearTimeout(timer); await flush();
+    try { state = await call({ action: "save", id: state.sheet.id, sheet_type: to }); render(); msg("Switched."); } catch (err) { msg(`Not switched (${err.message}).`); }
+  });
+  $("#newRevBtn").onclick = async () => {
+    const note = prompt("What changed in this revision? (optional)", ""); if (note === null) return;
+    clearTimeout(timer); await flush();
+    try { const d2 = await call({ action: "new_revision", id: state.sheet.id, note }); location.search = `?id=${d2.sheet.id}`; } catch (err) { msg(`Could not copy it (${err.message}).`); }
+  };
+  $("#fileIn").onchange = (e) => uploadFiles([...e.target.files]);
   $("#addOther").onclick = () => { const o = (state.sheet.data.other_items ||= []); o.push({ desc: "", qty: "", unit: "SF", notes: "" }); renderOthers(); };
   $("#addOpen").onclick = () => { (state.sheet.open_items ||= []).push({ item: "", owner: "", done: false }); renderOpen(); };
   $("#assignBtn").onclick = assign;
   if ($("#draftBtn")) $("#draftBtn").onclick = draft;
 }
 
+function renderFiles() {
+  const f = state.sheet.files || [];
+  $("#files").innerHTML = f.length ? f.map((x) => `<div class="f"><span><b>${esc(x.name)}</b> <span class="pill">${esc(x.kind.toUpperCase())}</span><br><span class="muted">${new Date(x.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · ${esc(x.by || "")}</span></span>
+    <span><button class="btn alt small" data-open="${esc(x.path)}">Open</button> <button class="x" data-rm="${esc(x.path)}" title="Remove">×</button></span></div>`).join("") : `<p class="muted">No files yet.</p>`;
+  $$("[data-open]", $("#files")).forEach((b) => b.onclick = async () => {
+    const w = window.open("", "_blank");
+    try { const { url } = await call({ action: "file_url", id: state.sheet.id, path: b.dataset.open }); if (w) w.location = url; else location.href = url; } catch (err) { if (w) w.close(); msg(`Could not open it (${err.message}).`); }
+  });
+  $$("[data-rm]", $("#files")).forEach((b) => b.onclick = async () => {
+    if (!confirm("Remove this file from the sheet?")) return;
+    try { const d = await call({ action: "remove_file", id: state.sheet.id, path: b.dataset.rm }); state.sheet.files = d.sheet.files; state.sheet.log = d.sheet.log; renderFiles(); } catch (err) { msg(`Not removed (${err.message}).`); }
+  });
+}
+async function uploadFiles(list) {
+  for (const file of list) {
+    $("#fileMsg").textContent = `Uploading ${file.name}…`;
+    try {
+      const { path, token } = await call({ action: "upload_url", id: state.sheet.id, name: file.name });
+      const up = await sb.storage.from("consult-files").uploadToSignedUrl(path, token, file, { contentType: file.type || "application/octet-stream" });
+      if (up.error) throw up.error;
+      const d = await call({ action: "add_file", id: state.sheet.id, path, name: file.name, size: file.size });
+      state.sheet.files = d.sheet.files; state.sheet.log = d.sheet.log; renderFiles();
+      $("#fileMsg").textContent = `${file.name} uploaded. Ask Claude in a thread to read it.`;
+    } catch (err) { $("#fileMsg").textContent = `${file.name} did not upload (${err.message}).`; }
+  }
+  $("#fileIn").value = "";
+}
 function renderOthers() {
   const o = state.sheet.data.other_items || [];
   $("#others").innerHTML = o.map((x, i) => `<div class="rep" data-i="${i}">
@@ -309,7 +485,8 @@ function renderTakeoff() {
   const { takeoff: t, me } = state;
   const owner = me.owner;
   const bySec = {};
-  for (const l of t.lines) (bySec[l.section] ||= []).push(l);
+  const hiddenN = t.lines.filter((l) => l.hidden).length;
+  for (const l of t.lines) if (!l.hidden || state.showAll) (bySec[l.section] ||= []).push(l);
   const line = (l) => `<div class="tl ${owner ? "owner" : ""} ${l.on ? "" : "off"}" data-key="${esc(l.key)}">
       <input type="checkbox" data-act="on" ${l.on ? "checked" : ""}>
       <div class="what"><b>${esc(l.label)}</b><div>${esc(l.product || "")}${l.notes ? ` · ${esc(l.notes)}` : ""}</div>${(l.flags || []).map((f) => `<div class="flag">⚠ ${esc(f)}</div>`).join("")}</div>
@@ -320,7 +497,7 @@ function renderTakeoff() {
       ${l.extra ? `<div class="reason"><button class="btn alt small" data-act="remove">Remove line</button></div>` : ""}
     </div>`;
   $("#takeoffCard").innerHTML = `<h2>Takeoff</h2>
-    <p class="hint">Fills in from the sheet. Uncheck what doesn't apply (with a reason), or type over a quantity. Grey numbers are what the sheet worked out.</p>
+    <p class="hint">Fills in from the sheet. Uncheck what doesn't apply (with a reason), or type over a quantity. Grey numbers are what the sheet worked out.${hiddenN ? ` <a href="#" id="showAll">${state.showAll ? "Hide the unused lines" : `Show ${hiddenN} unused lines`}</a>` : ""}</p>
     ${Object.entries(bySec).map(([sec, ls]) => `<div class="sec">${esc(sec)}</div>${ls.map(line).join("")}`).join("")}
     ${(t.unpriced || []).length ? `<div class="sec">Other items to price</div><ul>${t.unpriced.map((x) => `<li>${esc(x.desc)}${x.qty ? ` · ${esc(x.qty)} ${esc(x.unit || "")}` : ""}${x.notes ? ` · ${esc(x.notes)}` : ""}</li>`).join("")}</ul><p class="muted">Add a price book line for each one below, or they go on the estimate's internal note.</p>` : ""}
     <div class="sec">Add a line from the price book</div>
@@ -350,6 +527,7 @@ function renderTakeoff() {
       });
     });
   });
+  if ($("#showAll")) $("#showAll").onclick = (e) => { e.preventDefault(); state.showAll = !state.showAll; renderTakeoff(); };
   let st;
   $("#pSearch").oninput = (e) => { clearTimeout(st); st = setTimeout(() => search(e.target.value), 300); };
 }
