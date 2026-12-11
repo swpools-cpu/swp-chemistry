@@ -173,11 +173,11 @@ const CARDS = [
     F.seg("commercial", "Commercial / HOA?", YN),
     F.text("contact_onsite", "On-site contact / access"),
   ]},
-  { title: "Measurements", hint: "Interior, prep and tile are priced per perimeter foot. Only demo and veneer are areas.", fields: [
+  { title: "Measurements", hint: "Interior, prep and tile are priced per perimeter foot. Coping, demo and veneer are square feet.", fields: [
     F.num("pool_perimeter", "Pool perimeter", "LF", "The most important number"),
     F.num("spa_perimeter", "Spa perimeter", "LF", "Spa tile only; spa interior is flat"),
     F.seg("over_6ft", "Deepest point over 6'?", YN, "Picks the over-6' interior line"),
-    F.num("coping_lf", "Coping run", "LF"),
+    F.num("coping_sf", "Coping", "SF", "12-inch coping: SF = feet of run"),
     F.num("mastic_lf", "Mastic run", "LF", "Runs further than the coping"),
     F.num("demo_sf", "Demo area (tile band + coping + veneer)", "SF", "Only with demo + install, not R&R"),
     F.num("veneer_sf", "Veneer area", "SF"),
@@ -195,12 +195,14 @@ const CARDS = [
   ]},
   { title: "Selections", hint: "Price the standard level until the homeowner picks.", fields: [
     F.sel("tile_level", "Waterline tile", [["", "No new tile"], ["L1", "Level 1"], ["L2", "Level 2 (porcelain or glass)"]]),
-    F.sel("coping_material", "Coping", [["", "No new coping"], ["Flagstone", "OK Flagstone / Silvermist"], ["Travertine Standard", "Travertine 2\" Standard"], ["Travertine Premium", "Travertine 2\" Premium"]]),
+    F.sel("coping_material", "Coping", [["", "No new coping"], ["Travertine Standard", "Travertine Standard"], ["Travertine Premium", "Travertine Premium"], ["Marble Standard", "Marble Standard"], ["Marble Premium", "Marble Premium"]]),
+    F.seg("coping_thickness", "Coping thickness", [["5cm", "5cm"], ["3cm", "3cm"]], "5cm unless picked"),
     F.sel("finish_system", "Interior finish", [["SM", "Signature Matrix"], ["PS", "PS"], ["PM", "PM"], ["PebbleBrite", "PebbleBrite"], ["White", "White plaster"]]),
     F.sel("finish_level", "Finish level", [["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"], ["4", "Level 4"]]),
     F.seg("epoxy_grout", "Epoxy grout?", YN, "Required on 1x1, 1x2 porcelain and all glass"),
     F.seg("trim_tile", "Trim / spotter tile on steps and benches?", YN),
-    F.text("veneer_material", "Veneer material and level"),
+    F.seg("veneer_stone", "Veneer (6x24)", [["Travertine", "Travertine"], ["Marble", "Marble"]], "Travertine unless picked"),
+    F.text("veneer_material", "Veneer notes (color, level)"),
     F.text("colors", "Colors / products picked so far", "", true),
   ]},
   { title: "Condition", hint: "What the photos should show (photos go in CompanyCam).", fields: [
