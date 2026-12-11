@@ -246,7 +246,7 @@ const NP_CARDS = [
     F.sel("excavator", "Excavator", [["medium", "Medium"], ["small", "Small"], ["mini", "Mini"], ["micro", "Micro machine"], ["none", "None"]]),
     F.sel("shuttle", "Dirt shuttle", [["", "None"], ["bobcat", "Bobcat"], ["track", "Track shuttle"]]),
     F.num("shuttle_lf", "Shuttle distance", "ft", "Over 100' adds a charge"),
-    F.num("pregrade_hr", "Pre-grade", "hr"),
+    F.num("pregrade_hr", "Extra pre-grade", "hr", "Dig includes 1 hr; default 1 more for the deck"),
     F.seg("long_haul", "Long haul-off?", YN),
     F.seg("remove_ac", "Move an A/C unit?", YN),
     F.seg("eq_pad", "Equipment pad?", YN),
@@ -274,9 +274,9 @@ const NP_CARDS = [
     F.num("margarita_tables", "Margarita tables", "ea"),
     F.seg("flash_forms", "Flash forms?", YN), F.seg("negative_edge", "Negative edge?", YN),
   ]},
-  { title: "Plumbing", hint: "Run lengths from the plan (first 20' of each skimmer and the spa run are in the base).", fields: [
+  { title: "Plumbing", hint: "Run lengths from the plan. The first 20' to the closest skimmer and of the spa run are in the base; the second skimmer is charged for its whole run.", fields: [
     F.num("skimmers", "Skimmers", "ea"),
-    F.num("skim1_lf", "Skimmer 1 run", "LF"), F.num("skim2_lf", "Skimmer 2 run", "LF"),
+    F.num("skim1_lf", "Skimmer 1 run (closest)", "LF", "First 20' included"), F.num("skim2_lf", "Skimmer 2 run", "LF", "Whole run charged"),
     F.num("main_drain_lf", "Main drain run", "LF"), F.num("bubbler_lf", "Bubblers run", "LF"),
     F.num("spa_center_lf", "Spa run (to center)", "LF"), F.num("spa_drain_lf", "Spa drain run", "LF"), F.num("spa_fountain_lf", "Spa fountain run", "LF"),
     F.num("wf_pumps", "Water feature pumps", "ea"),
