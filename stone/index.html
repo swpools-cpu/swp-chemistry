@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Sealing · SWP Hub</title>
+<link rel="icon" href="../app/icon-192.png">
+<style>
+  :root { --navy:#0b2d4a; --blue:#1f6fb2; --line:#d9e1ea; --bg:#f4f7fa; --warn:#b4570b; --bad:#b3261e; --ok:#1d7a46; --muted:#5b6b7b; --teal:#0f7c7c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#132233; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header a { color:#cfe3f5; font-size:15px; text-decoration:none; min-height:44px; display:flex; align-items:center; }
+  main { max-width:720px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .card h2 { font-size:17px; margin:0 0 8px; color:var(--navy); }
+  .card h3 { font-size:15px; margin:12px 0 4px; color:var(--navy); }
+  .muted { color:var(--muted); font-size:14px; }
+  ul, ol { margin:4px 0 4px 20px; padding:0; } li { margin:4px 0; }
+  .alert { border-left:5px solid var(--bad); background:#fdecea; }
+  .alert h2 { color:var(--bad); }
+  .note { border-left:5px solid var(--teal); }
+  .seg { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+  .seg button { font:inherit; font-size:15px; min-height:44px; padding:8px 14px; border-radius:22px; border:1px solid var(--line); background:#fff; color:#132233; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .big { font-size:19px; font-weight:700; color:var(--navy); }
+  .tag { display:inline-block; font-size:13px; padding:2px 9px; border-radius:20px; background:#e7eef6; color:var(--navy); margin:2px 4px 2px 0; }
+  .tag.no { background:#fdecea; color:var(--bad); }
+  .tag.yes { background:#dff3e7; color:var(--ok); }
+  details { margin-top:4px; } details summary { cursor:pointer; color:var(--blue); min-height:44px; display:flex; align-items:center; font-weight:600; }
+  form label { display:block; font-size:14px; color:var(--muted); margin-bottom:10px; }
+  form input { display:block; width:100%; font:inherit; padding:10px; border:1px solid var(--line); border-radius:7px; margin-top:3px; }
+  .btn { font:inherit; padding:10px 16px; min-height:44px; border-radius:8px; border:1px solid var(--blue); background:var(--blue); color:#fff; cursor:pointer; }
+</style>
+</head>
+<body>
+<header><a href="../app/">← Hub</a><h1>Stone sealing</h1></header>
+<main id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const URL_ = "https://rfccmwkurbtxthvplkiv.supabase.co";
+const KEY = "sb_publishable_fWlbVXQjH5IJ4gnO2vrNIw_LqXxJqNd";
+// Same project + default storage key as the hub app, so a hub sign-in carries over on this site.
+const sb = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const main = $("#main");
+const q = new URLSearchParams(location.search);
+
+// ---------- card content (Corey approved Dec 13 2026; from the ICT / SurfaceLogix data sheets) ----------
+const STONES = {
+  flag: { name: "Flagstone", sub: "Oklahoma, Silver Mist, Arizona Rosa", stone: "Sandstone, porous. Silver Mist is the gray one, Arizona Rosa is pink.",
+    clean: "Total Klean (plus bleach if needed). <b>No Etch &amp; Clean.</b>", etch: false,
+    efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
+    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey.", rustOk: false,
+    seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Nano can darken gray stone a lot.", nanoPick: false },
+  leuders: { name: "Leuders limestone", sub: "", stone: "Texas limestone, semi-porous.",
+    clean: "Total Klean (plus bleach if needed). If the Leuders is <b>very smooth</b>, follow with Etch &amp; Clean.", etch: "smooth",
+    efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
+    rust: "Rust Eraser only if the task calls for it.", rustOk: true,
+    seal: "Semi-porous stone: about 100 to 200 SF a gallon per coat. 2 coats." },
+  trav: { name: "Travertine", sub: "", stone: "Porous calcium stone.",
+    clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
+    efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
+    rust: "Rust Eraser only if the task calls for it.", rustOk: true,
+    seal: "Porous stone: about 75 to 125 SF a gallon per coat. 2 coats.", grip: true },
+  marble: { name: "Marble", sub: "all, including sandblasted", stone: "Dense calcium stone.",
+    clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
+    efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
+    rust: "Rust Eraser only if the task calls for it. Never on polished or honed marble.", rustOk: true,
+    seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Nano Enhancer is Corey's pick for sandblasted marble.", nanoPick: true },
+  pavers: { name: "Concrete pavers", sub: "", stone: "Concrete, semi-porous. Efflorescence is common.",
+    clean: "Total Klean (plus bleach if needed).", etch: false,
+    efflo: "Total Prep at <b>4 water to 1 Prep</b>.",
+    rust: "Rust Eraser only if the task calls for it.", rustOk: true,
+    seal: "Semi-porous: about 100 to 200 SF a gallon per coat. 2 coats. No Cobble GRIP on driveways, or on pavers laid over a concrete slab." },
+};
+function guessStone(text) {
+  const t = String(text || "").toLowerCase();
+  if (!t.trim()) return null;
+  if (/flag|oklahoma|silver\s*mist|arizona|rosa|sandstone/.test(t)) return "flag";
+  if (/l(ue|eu|u|e)ders|luters|limestone/.test(t)) return "leuders";
+  if (/travertine|\btrav/.test(t)) return "trav";
+  if (/marble/.test(t)) return "marble";
+  if (/paver|concrete/.test(t)) return "pavers";
+  return null;
+}
+
+const EVERY = `
+<div class="card alert"><h2>Safety first</h2><ul>
+<li>Goggles and chemical gloves for every product. A respirator for Rust Eraser and Nano Enhancer.</li>
+<li><b>Never mix bleach with Etch &amp; Clean, Total Prep, Rust Eraser or Extractor.</b> They are acids. Together they make chlorine gas.</li>
+<li>Never mix Total Klean, Total Prep and Etch &amp; Clean together. Rinse everything off between products.</li>
+<li>Keep chemicals and rinse water out of the pool and drains: cover the skimmer and rinse away from the water. Protect plants, glass, metal and anodized aluminum.</li>
+<li>Test a small, out-of-sight spot first with each product.</li></ul></div>
+<div class="card"><h2>Mixes</h2><ul>
+<li><b>Total Klean:</b> 2 parts water to 1 part Klean.</li>
+<li><b>Bleach</b> (only for algae or mildew): 1 part 12.5% liquid chlorine to 4 parts of the Klean mix.</li>
+<li><b>Total Prep:</b> always add Prep to the water, never water to Prep. Cold water, plastic containers only.</li>
+<li><b>Rust Eraser</b>, only when the task calls for it: never full strength. Heavy rust 1 water to 2 Rust Eraser, moderate 1 to 1, light 2 water to 1. Plastic sprayer only. Never on flagstone.</li>
+<li><b>Etch &amp; Clean, Extractor and all sealers:</b> straight, no water.</li></ul></div>
+<div class="card"><h2>Weather and timing</h2><ul>
+<li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry. Cobble GRIP: 50°F to 100°F.</li>
+<li>Seal on a cool, dry surface. If the stone is hot from the sun, wet it down and let it dry first. No rain until it's dry.</li>
+<li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
+<li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey.</li></ul></div>`;
+
+const CLEAN_STEPS = (s, flags) => `<ol>
+<li>Sweep or blow off the area.</li>
+<li>Total Klean (plus bleach if there's algae or mildew). Pump sprayer. Scrub coping with the Ryobi scrubber; use the surface cleaner on decks. Rinse well.</li>
+${s.etch ? `<li><b>Etch &amp; Clean${s.etch === "smooth" ? " (very smooth Leuders only)" : ""}:</b> enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.</li>` : ""}
+<li>Lots of white efflorescence? Wet the stone with fresh water, apply Total Prep, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.</li>
+${flags.rust && s.rustOk ? `<li><b>Rust spots (this task calls for it):</b> stone must be clean and <b>dry</b>. Spray Rust Eraser, leave 10 to 20 minutes, brush heavy spots, rinse.</li>` : ""}
+<li>Leave it to dry overnight.</li></ol>`;
+
+const SEAL_STEPS = `<ol>
+<li>Shake well. Tape off anything that shouldn't get sealer.</li>
+<li>Work in 5 by 5 to 10 by 10 foot sections. Brush, roll, or low-pressure sprayer (under 50 PSI).</li>
+<li>Keep the stone evenly wet for 2 to 3 minutes so it soaks in.</li>
+<li>Back roll with a 1 inch foam roller, then towel off <b>all</b> the excess within 10 to 15 minutes. Anything left turns slick and is hard to get off.</li>
+<li>Next coat as soon as the sheen goes away.</li>
+<li>Foot traffic after 6 hours, cars after 48 hours. Clean up Nano with mineral spirits, Invisible with soap and water.</li></ol>`;
+
+const GRIP_STEPS = `<div class="card note"><h2>Cobble GRIP, pool deck only</h2>
+<p class="muted">This task calls for it. Never on coping or driveways: it shortens the life of the stone.</p><ol>
+<li>The stone must be free of old sealer. If it was sealed before, use <b>Extractor</b> first: straight, 10 to 20 minutes until the surface whitens, then pressure wash and rinse. Keep it out of the pool and drains.</li>
+<li>Etch with Etch &amp; Clean first.</li>
+<li>3/8 inch nap roller, don't let it puddle. 1 thin coat, or 2 on bare stone, at 300 to 500 SF a gallon. Roll the second coat crosswise after 4 hours.</li>
+<li>Walk on it once dry (2 to 6 hours). Full cure 48 to 72 hours. No more often than every 18 months.</li></ol></div>`;
+
+// ---------- sign-in (same as the buildout page) ----------
+function signInForm(note = "") {
+  main.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto"><h2>Sign in</h2>
+    <p class="muted">Use the same email and PIN as the hub. First time? <a href="../app/">Sign in at the hub</a>, then come back. ${esc(note)}</p>
+    <form id="pinForm"><label>Email<input type="email" id="em" autocomplete="email" required></label>
+    <label>PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Sign in</button> <span id="err" class="muted"></span></form></div>`;
+  $("#em").value = localStorage.getItem("swp_last_email") || "";
+  $("#pinForm").onsubmit = async (e) => {
+    e.preventDefault(); $("#err").textContent = "Signing in…";
+    try {
+      const email = $("#em").value.trim();
+      const { data, error } = await sb.functions.invoke("pin-login", { body: { action: "login", email, pin: $("#pin").value.replace(/\D/g, "") } });
+      if (error || !data?.token_hash) throw new Error("That did not work. Try again.");
+      const v = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+      if (v.error) throw new Error("That did not work. Try again.");
+      localStorage.setItem("swp_last_email", email); load();
+    } catch (err) { $("#err").textContent = err.message; }
+  };
+}
+
+async function call(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("signin");
+  const r = await fetch(`${URL_}/functions/v1/stone-card`, { method: "POST",
+    headers: { "content-type": "application/json", apikey: KEY, Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error("signin");
+  if (!r.ok) throw new Error(d.detail || d.error || "error");
+  return d;
+}
+
+let D = { job: null, task: null }, area = "coping", pick = {};
+function render() {
+  const job = D.job || {}, task = D.task || {};
+  const text = `${task.title || ""} ${task.description || ""}`;
+  const flags = { rust: /rust/i.test(text), grip: /grip|cobble/i.test(text) };
+  const hasDeck = !!job.decking, hasCoping = !!job.coping;
+  if (!hasCoping && hasDeck && area === "coping" && !pick.areaSet) area = "deck";
+  const field = area === "deck" ? job.decking : job.coping;
+  const key = pick[area] || guessStone(field);
+  const s = key && STONES[key];
+  const sealer = /enhanc/i.test(job.sealer || "") ? "nano" : /natural/i.test(job.sealer || "") ? "inv" : "";
+  const sealName = sealer === "nano" ? "Stone Show Nano Enhancer (enhanced, darker \"wet\" look)" : sealer === "inv" ? "Stone Show H2O Invisible (natural look)" : "";
+  const gripHere = s && s.grip && flags.grip && area === "deck";
+
+  let h = "";
+  if (D.job) h += `<div class="card"><div class="big">${esc(job.name)}${job.number ? " #" + esc(job.number) : ""}</div>
+    ${task.title ? `<div class="muted">${esc(task.title)}</div>` : ""}
+    <div style="margin-top:6px"><span class="tag">Coping: ${esc(job.coping || "not filled in")}</span><span class="tag">Deck: ${esc(job.decking || "not filled in")}</span>
+    <span class="tag ${sealer ? "yes" : "no"}">Sealer look: ${esc(job.sealer || "not filled in")}</span>
+    ${flags.rust ? `<span class="tag">Task calls for Rust Eraser</span>` : ""}${flags.grip ? `<span class="tag">Task calls for Cobble GRIP</span>` : ""}</div></div>`;
+  h += `<div class="card"><h2>What are you sealing?</h2>
+    <div class="seg" id="area"><button data-a="coping" aria-pressed="${area === "coping"}">Coping</button><button data-a="deck" aria-pressed="${area === "deck"}">Pool deck / patio</button></div>
+    <div class="seg" id="stone">${Object.entries(STONES).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === key}">${esc(v.name)}</button>`).join("")}</div>
+    ${!key ? `<p class="muted">${field ? `Couldn't tell the stone from "${esc(field)}".` : "The job doesn't say which stone this is."} Pick it above, or call the office.</p>` : `<p class="muted">${pick[area] ? "Picked by you." : "From the job's " + (area === "deck" ? "Decking" : "Coping") + " Selection."}</p>`}</div>`;
+  if (s) {
+    h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
+      <h3>Clean</h3><p style="margin:0">${s.clean}</p>
+      <h3>Efflorescence</h3><p style="margin:0">${s.efflo}</p>
+      <h3>Rust</h3><p style="margin:0">${s.rust}${flags.rust && !s.rustOk ? " <b>The task mentions rust: call Corey before doing anything.</b>" : ""}</p>
+      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Nano." : "."}` : `<b>Sealer look isn't filled in on the job. Call the office before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Nano.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
+    h += `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags)}</div>`;
+    h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
+    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey.</p></div>`;
+  }
+  h += `<details class="card" open><summary>Safety, mixes and weather (every job)</summary>${EVERY}</details>`;
+  main.innerHTML = h;
+  $("#area").onclick = (e) => { const b = e.target.closest("button"); if (b) { area = b.dataset.a; pick.areaSet = true; save(); render(); } };
+  $("#stone").onclick = (e) => { const b = e.target.closest("button"); if (b) { pick[area] = b.dataset.k; save(); render(); } };
+}
+const pkey = () => "swp_stone_pick_" + (q.get("job") || q.get("task") || "none");
+function save() { try { localStorage.setItem(pkey(), JSON.stringify({ pick, area })); } catch {} }
+
+async function load() {
+  try { const p = JSON.parse(localStorage.getItem(pkey()) || "null"); if (p) { pick = p.pick || {}; area = p.area || "coping"; } } catch {}
+  if (!q.get("job") && !q.get("task")) { render(); return; }
+  main.innerHTML = `<p class="muted">Loading the job…</p>`;
+  try { D = await call({ action: "get", job_jn_id: q.get("job") || undefined, task_jn_id: q.get("task") || undefined }); render(); }
+  catch (e) { if (e.message === "signin") signInForm(); else { main.innerHTML = `<div class="card"><p>Couldn't load the job (${esc(e.message)}). You can still pick the stone below.</p></div>`; const keep = main.innerHTML; render(); main.insertAdjacentHTML("afterbegin", keep); } }
+}
+window.__stone = { guessStone, STONES, setData: (d) => { D = d; render(); } };
+load();
+</script>
+</body>
+</html>
