@@ -106,6 +106,29 @@ const EVERY = `
 <li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
 <li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey.</li></ul></div>`;
 
+function KIT(s, flags, area, gripHere, sealer) {
+  const chem = ["Total Klean", "Bleach (12.5% liquid chlorine), in case of algae or mildew"];
+  if (s.etch) chem.push("Total Etch &amp; Clean");
+  chem.push("Total Prep (for heavy efflorescence)");
+  if (flags.rust && s.rustOk) chem.push("Total Rust Eraser");
+  if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble GRIP"); }
+  else chem.push(sealer === "nano" ? "Stone Show Nano Enhancer" : sealer === "inv" ? "Stone Show H2O Invisible" : "Sealer: check the job's Sealer look first");
+  if (!gripHere && sealer === "nano") chem.push("Mineral spirits (Nano clean-up)");
+  const tools = ["Pressure washer and hose", "Leaf blower or push broom",
+    area === "deck" ? "Surface cleaner" : "Ryobi 18V ONE+ soap dispensing scrubber, charged batteries",
+    "Plastic pump sprayers (one per chemical, labeled; Rust Eraser needs plastic only)",
+    "Plastic buckets and a measuring cup for mixing", "Skimmer cover and plastic sheeting to keep runoff out of the pool",
+    "Painter's tape"];
+  if (gripHere) tools.push("3/8 inch nap roller and roller pole");
+  else tools.push("Brush, roller or low-pressure sprayer", "1 inch foam rollers", "Lots of clean absorbent towels (wrap one on a push broom for decks)");
+  const ppe = ["Safety goggles", "Chemical gloves", "Rubber boots"];
+  if ((flags.rust && s.rustOk) || (!gripHere && sealer !== "inv")) ppe.push("Respirator (Rust Eraser and Nano)");
+  return `<div class="card"><h2>What to bring</h2>
+    <h3>Products</h3><ul>${chem.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <h3>Tools</h3><ul>${tools.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <h3>Safety gear</h3><ul>${ppe.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <p class="muted" style="margin-bottom:0">Not sure how much product to bring? Ask the office: they work it out from the square feet.</p></div>`;
+}
 const CLEAN_STEPS = (s, flags) => `<ol>
 <li>Sweep or blow off the area.</li>
 <li>Total Klean (plus bleach if there's algae or mildew). Pump sprayer. Scrub coping with the Ryobi scrubber; use the surface cleaner on decks. Rinse well.</li>
@@ -191,6 +214,7 @@ function render() {
       <h3>Efflorescence</h3><p style="margin:0">${s.efflo}</p>
       <h3>Rust</h3><p style="margin:0">${s.rust}${flags.rust && !s.rustOk ? " <b>The task mentions rust: call Corey before doing anything.</b>" : ""}</p>
       <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Nano." : "."}` : `<b>Sealer look isn't filled in on the job. Call the office before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Nano.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
+    h += KIT(s, flags, area, gripHere, sealer);
     h += `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags)}</div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
     if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey.</p></div>`;
