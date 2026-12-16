@@ -53,8 +53,8 @@ const STONES = {
   flag: { name: "Flagstone", sub: "Oklahoma, Silver Mist, Arizona Rosa", stone: "Sandstone, porous. Silver Mist is the gray one, Arizona Rosa is pink.",
     clean: "Total Klean (plus bleach if needed). <b>No Etch &amp; Clean.</b>", etch: false,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
-    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey.", rustOk: false,
-    seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Nano can darken gray stone a lot.", nanoPick: false },
+    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey or Christie.", rustOk: false,
+    seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Enhanced can darken gray stone a lot.", nanoPick: false },
   leuders: { name: "Leuders limestone", sub: "", stone: "Texas limestone, semi-porous.",
     clean: "Total Klean (plus bleach if needed). If the Leuders is <b>very smooth</b>, follow with Etch &amp; Clean.", etch: "smooth",
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
@@ -69,7 +69,7 @@ const STONES = {
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "Rust Eraser only if the task calls for it. Never on polished or honed marble.", rustOk: true,
-    seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Nano Enhancer is Corey's pick for sandblasted marble.", nanoPick: true },
+    seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Enhanced is Corey's pick for sandblasted marble.", nanoPick: true },
   pavers: { name: "Concrete pavers", sub: "", stone: "Concrete, semi-porous. Efflorescence is common.",
     clean: "Total Klean (plus bleach if needed).", etch: false,
     efflo: "Total Prep at <b>4 water to 1 Prep</b>.",
@@ -83,7 +83,7 @@ function guessStone(text) {
   if (/l(ue|eu|u|e)ders|luters|limestone/.test(t)) return "leuders";
   if (/travertine|\btrav/.test(t)) return "trav";
   if (/marble/.test(t)) return "marble";
-  if (/paver|concrete/.test(t)) return "pavers";
+  if (/paver/.test(t)) return "pavers";
   return null;
 }
 
@@ -104,7 +104,7 @@ const EVERY = `
 <li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry. Cobble GRIP: 50°F to 100°F.</li>
 <li>Seal on a cool, dry surface. If the stone is hot from the sun, wet it down and let it dry first. No rain until it's dry.</li>
 <li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
-<li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey.</li></ul></div>`;
+<li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey or Christie.</li></ul></div>`;
 
 function KIT(s, flags, area, gripHere, sealer) {
   const chem = ["Total Klean", "Bleach (12.5% liquid chlorine), in case of algae or mildew"];
@@ -112,8 +112,8 @@ function KIT(s, flags, area, gripHere, sealer) {
   chem.push("Total Prep (for heavy efflorescence)");
   if (flags.rust && s.rustOk) chem.push("Total Rust Eraser");
   if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble GRIP"); }
-  else chem.push(sealer === "nano" ? "Stone Show Nano Enhancer" : sealer === "inv" ? "Stone Show H2O Invisible" : "Sealer: check the job's Sealer look first");
-  if (!gripHere && sealer === "nano") chem.push("Mineral spirits (Nano clean-up)");
+  else chem.push(sealer === "nano" ? "Stone Show Nano Enhancer" : sealer === "inv" ? "Stone Show H2O Invisible" : "Sealer: check the job's Sealer Type first");
+  if (!gripHere && sealer === "nano") chem.push("Mineral spirits (Enhanced clean-up)");
   const tools = ["Pressure washer and hose", "Leaf blower or push broom",
     area === "deck" ? "Surface cleaner" : "Ryobi 18V ONE+ soap dispensing scrubber, charged batteries",
     "2 pump sprayers: one for water, one for sealer" + (!gripHere && sealer === "nano" ? " (Viton seals: Nano is solvent based)" : ""),
@@ -144,7 +144,7 @@ const SEAL_STEPS = `<ol>
 <li>Keep the stone evenly wet for 2 to 3 minutes so it soaks in.</li>
 <li>Back roll with a 1 inch foam roller, then towel off <b>all</b> the excess within 10 to 15 minutes. Anything left turns slick and is hard to get off.</li>
 <li>Next coat as soon as the sheen goes away.</li>
-<li>Foot traffic after 6 hours, cars after 48 hours. Clean up Nano with mineral spirits, Invisible with soap and water.</li></ol>`;
+<li>Foot traffic after 6 hours, cars after 48 hours. Clean up Enhanced (Nano) with mineral spirits, Natural (Invisible) with soap and water.</li></ol>`;
 
 const GRIP_STEPS = `<div class="card note"><h2>Cobble GRIP, pool deck only</h2>
 <p class="muted">This task calls for it. Never on coping or driveways: it shortens the life of the stone.</p><ol>
@@ -208,7 +208,37 @@ function wxCard(gripHere) {
   if (WX.rain >= 40) warn.push(`Up to ${WX.rain}% chance of rain. Don't seal unless it will be dry before the rain.`);
   return `<div class="card ${warn.length ? "alert" : "note"}"><h2>Weather, next 24 hours</h2>
     <p style="margin:0">Low ${WX.min}°F, high ${WX.max}°F, rain chance up to ${WX.rain}%.</p>
-    ${warn.length ? `<ul>${warn.map((w) => `<li><b>${w}</b></li>`).join("")}</ul><p class="muted" style="margin:0">Cleaning is fine. Call Corey before sealing.</p>` : `<p class="muted" style="margin:0">Good for sealing.</p>`}</div>`;
+    ${warn.length ? `<ul>${warn.map((w) => `<li><b>${w}</b></li>`).join("")}</ul><p class="muted" style="margin:0">Cleaning is fine. Call Corey or Christie before sealing.</p>` : `<p class="muted" style="margin:0">Good for sealing.</p>`}</div>`;
+}
+const SAVE_MSG = {
+  filled: () => "Saved to the job's Coping Selection in JobNimbus.",
+  matches: () => "Matches the job's Coping Selection.",
+  kept: (c) => `The job's Coping Selection says "${esc(c)}". Left as it is.`,
+  note: (c) => `<b>That doesn't match the job's Coping Selection ("${esc(c)}").</b> Corey and Christie got a note on the job to check. If you're not sure, call them before you start.`,
+};
+function stoneStatus(key, field) {
+  const notSure = ` <b>Not sure? Call Corey or Christie.</b>`;
+  if (!key) return `<p class="muted">${field ? `Couldn't tell the stone from "${esc(field)}".` : "The job doesn't say which stone this is."} Tap the stone above.${notSure}</p>`;
+  const canSave = area === "coping" && D.job && D.job.jn_id;
+  if (!canSave) return `<p class="muted">${pick[area] ? "Picked by you." : "From the job's " + (area === "deck" ? "Decking" : "Coping") + " Selection."}${notSure}</p>`;
+  const sv = (pick.saved || {})[key];
+  if (sv) return `<p class="muted" style="margin-bottom:0">${STONES[key].name} confirmed. ${SAVE_MSG[sv] ? SAVE_MSG[sv](D.job.coping) : ""}</p>`;
+  if (saving) return `<p class="muted">Saving…</p>`;
+  return `<p class="muted">${pick[area] ? "Picked by you." : "From the job's Coping Selection."} Is this the stone?</p>
+    <button class="btn" id="confirmStone">Yes, it's ${esc(STONES[key].name)}</button>
+    <p class="muted" style="margin-bottom:0">Not this one? Tap the right stone above.${notSure}</p>
+    ${saveErr ? `<p class="muted"><b>Couldn't save to JobNimbus (${esc(saveErr)}). The card below is still right. Tell Corey or Christie the stone.</b></p>` : ""}`;
+}
+let saving = false, saveErr = "";
+async function confirmStone(k) {
+  pick.coping = k; pick.saved = pick.saved || {};
+  if (pick.saved[k] || !(D.job && D.job.jn_id)) { save(); render(); return; }
+  saving = true; saveErr = ""; render();
+  try {
+    const r = await call({ action: "save_stone", job_jn_id: D.job.jn_id, stone: k });
+    pick.saved[k] = r.saved; if (r.coping) D.job.coping = r.coping;
+  } catch (e) { saveErr = e.message === "signin" ? "sign in again" : e.message; }
+  saving = false; save(); render();
 }
 function render() {
   const job = D.job || {}, task = D.task || {};
@@ -220,35 +250,37 @@ function render() {
   const key = pick[area] || guessStone(field);
   const s = key && STONES[key];
   const sealer = /enhanc/i.test(job.sealer || "") ? "nano" : /natural/i.test(job.sealer || "") ? "inv" : "";
-  const sealName = sealer === "nano" ? "Stone Show Nano Enhancer (enhanced, darker \"wet\" look)" : sealer === "inv" ? "Stone Show H2O Invisible (natural look)" : "";
+  const sealName = sealer === "nano" ? "Enhanced: Stone Show Nano Enhancer (darker \"wet\" look)" : sealer === "inv" ? "Natural: Stone Show H2O Invisible (keeps the stone's own look)" : "";
   const gripHere = s && s.grip && flags.grip && area === "deck";
 
   let h = "";
   if (D.job) h += `<div class="card"><div class="big">${esc(job.name)}${job.number ? " #" + esc(job.number) : ""}</div>
     ${task.title ? `<div class="muted">${esc(task.title)}</div>` : ""}
     <div style="margin-top:6px"><span class="tag">Coping: ${esc(job.coping || "not filled in")}</span><span class="tag">Deck: ${esc(job.decking || "not filled in")}</span>
-    <span class="tag ${sealer ? "yes" : "no"}">Sealer look: ${esc(job.sealer || "not filled in")}</span>
+    <span class="tag ${sealer ? "yes" : "no"}">Sealer Type: ${esc(job.sealer || "not filled in")}</span>
     ${flags.rust ? `<span class="tag">Task calls for Rust Eraser</span>` : ""}${flags.grip ? `<span class="tag">Task calls for Cobble GRIP</span>` : ""}</div></div>`;
   h += `<div class="card"><h2>What are you sealing?</h2>
     <div class="seg" id="area"><button data-a="coping" aria-pressed="${area === "coping"}">Coping</button><button data-a="deck" aria-pressed="${area === "deck"}">Pool deck / patio</button></div>
     <div class="seg" id="stone">${Object.entries(STONES).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === key}">${esc(v.name)}</button>`).join("")}</div>
-    ${!key ? `<p class="muted">${field ? `Couldn't tell the stone from "${esc(field)}".` : "The job doesn't say which stone this is."} Pick it above, or call the office.</p>` : `<p class="muted">${pick[area] ? "Picked by you." : "From the job's " + (area === "deck" ? "Decking" : "Coping") + " Selection."}</p>`}</div>`;
+    ${stoneStatus(key, field)}</div>`;
   if (s) {
     h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
       <h3>Clean</h3><p style="margin:0">${s.clean}</p>
       <h3>Efflorescence</h3><p style="margin:0">${s.efflo}</p>
-      <h3>Rust</h3><p style="margin:0">${s.rust}${flags.rust && !s.rustOk ? " <b>The task mentions rust: call Corey before doing anything.</b>" : ""}</p>
-      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Nano." : "."}` : `<b>Sealer look isn't filled in on the job. Call the office before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Nano.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
+      <h3>Rust</h3><p style="margin:0">${s.rust}${flags.rust && !s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>
+      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Enhanced." : "."}` : `<b>Sealer Type isn't filled in on the job. Call Corey or Christie before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Enhanced.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
     if (D.job && D.job.lat != null) h += wxCard(gripHere);
     h += KIT(s, flags, area, gripHere, sealer);
     h += `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags)}</div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
-    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey.</p></div>`;
+    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
   }
   h += `<details class="card" open><summary>Safety, mixes and weather (every job)</summary>${EVERY}</details>`;
   main.innerHTML = h;
   $("#area").onclick = (e) => { const b = e.target.closest("button"); if (b) { area = b.dataset.a; pick.areaSet = true; save(); render(); } };
-  $("#stone").onclick = (e) => { const b = e.target.closest("button"); if (b) { pick[area] = b.dataset.k; save(); render(); } };
+  $("#stone").onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
+    if (area === "coping" && D.job && D.job.jn_id) confirmStone(b.dataset.k); else { pick[area] = b.dataset.k; save(); render(); } };
+  const cb = $("#confirmStone"); if (cb) cb.onclick = () => confirmStone(pick.coping || guessStone(D.job && D.job.coping));
 }
 const pkey = () => "swp_stone_pick_" + (q.get("job") || q.get("task") || "none");
 function save() { try { localStorage.setItem(pkey(), JSON.stringify({ pick, area })); } catch {} }
