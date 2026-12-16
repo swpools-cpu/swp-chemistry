@@ -162,7 +162,7 @@ function settingsHTML() {
     <label class="f">Rust, SF/hr<input type="number" data-lab="rust" value="${L.rust}"></label></div>
     ${["coping", "deck", "drive"].map((a) => `<div class="row2"><label class="f">Clean, ${a}, SF/hr<input type="number" data-ar="${a}:clean" value="${L.ar[a].clean}"></label><label class="f">Seal per coat, ${a}, SF/hr<input type="number" data-ar="${a}:seal" value="${L.ar[a].seal}"></label></div>`).join("")}
     ${M.types.length ? `<h2>Mastic</h2>${M.types.map((t) => `<div class="row2"><label class="f">${esc(t.name)}: price per LF<input type="number" step="0.01" data-mp="${t.id}" value="${t.price}"></label><label class="f">Cost per LF<input type="number" step="0.01" data-mc="${t.id}" value="${t.cost}"></label></div>`).join("")}
-    <label class="f">Mastic minimum charge<input type="number" step="1" data-mmin value="${M.min || 0}"></label>` : ""}
+    <label class="f">Mastic minimum (LF)<input type="number" step="1" data-mmin value="${M.minLf || 0}"></label>` : ""}
     <button class="btn" id="saveCfg" type="button">Save for everyone</button> <span id="saved" class="muted"></span></details>`;
 }
 
@@ -207,7 +207,7 @@ function wireSettings() {
     const lab = JSON.parse(JSON.stringify(CFG.lab));
     main.querySelectorAll("[data-lab]").forEach((i) => lab[i.dataset.lab] = +i.value);
     main.querySelectorAll("[data-ar]").forEach((i) => { const [a, k] = i.dataset.ar.split(":"); lab.ar[a][k] = +i.value; });
-    const mastic = { min: +($("[data-mmin]")?.value ?? 0), types: (CFG.mastic?.types || []).map((t) => ({ id: t.id, price: +$(`[data-mp="${t.id}"]`).value, cost: +$(`[data-mc="${t.id}"]`).value })) };
+    const mastic = { minLf: +($("[data-mmin]")?.value ?? 0), types: (CFG.mastic?.types || []).map((t) => ({ id: t.id, price: +$(`[data-mp="${t.id}"]`).value, cost: +$(`[data-mc="${t.id}"]`).value })) };
     $("#saved").textContent = "Saving…";
     try { await call({ action: "save", products, lab, mastic }); CFG = await call({ action: "config" }); $("#saved").textContent = "Saved."; requote(); }
     catch (e) { $("#saved").textContent = "Couldn't save (" + e.message + ")."; }
