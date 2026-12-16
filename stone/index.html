@@ -74,7 +74,7 @@ const STONES = {
     clean: "Total Klean (plus bleach if needed).", etch: false,
     efflo: "Total Prep at <b>4 water to 1 Prep</b>.", prep: "4 parts water to 1 part Prep",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
-    seal: "Semi-porous: about 100 to 200 SF a gallon per coat. 2 coats. No Cobble GRIP on driveways, or on pavers laid over a concrete slab." },
+    seal: "Semi-porous: about 100 to 200 SF a gallon per coat. 2 coats. No Cobble Loc with Grip on driveways, or on pavers laid over a concrete slab." },
 };
 function guessStone(text) {
   const t = String(text || "").toLowerCase();
@@ -97,7 +97,7 @@ const MORE = (s, flags) => `<div class="card"><h2>Mixes</h2><ul>
 ${flags.rust ? `<li><b>Rust Eraser:</b> never full strength. Heavy rust 1 water to 2 Rust Eraser, moderate 1 to 1, light 2 water to 1. Plastic sprayer only. Never on flagstone.</li>` : ""}
 <li><b>Etch &amp; Clean and all sealers:</b> straight, no water.</li></ul></div>
 <div class="card"><h2>Weather and timing</h2><ul>
-<li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry.${flags.grip ? " Cobble GRIP: 50°F to 100°F." : ""}</li>
+<li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry.${flags.grip ? " Cobble Loc with Grip: 50°F or warmer." : ""}</li>
 <li>Seal on a cool, dry surface. If the stone is hot from the sun, wet it down and let it dry first. No rain until it's dry.</li>
 <li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
 <li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey or Christie.</li></ul></div>`;
@@ -109,7 +109,7 @@ function KIT(s, flags, area, gripHere, sealer, c) {
   if (s.etch) chem.push("Total Etch &amp; Clean");
   if (c.haze === "yes") chem.push("Total Prep");
   if (flags.rust && s.rustOk) chem.push("Total Rust Eraser");
-  if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble GRIP"); }
+  if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble Loc with Grip kit (Part A + Part B)"); }
   else chem.push(sealer === "nano" ? "Stone Show Nano Enhancer" : sealer === "inv" ? "Stone Show H2O Invisible" : "Sealer: check the job's Sealer Type first");
   if (!gripHere && sealer === "nano") chem.push("Mineral spirits (Enhanced clean-up)");
   const tools = ["Pressure washer and hose", "Leaf blower or push broom",
@@ -118,7 +118,7 @@ function KIT(s, flags, area, gripHere, sealer, c) {
     "Acid-safe plastic sprayer for the cleaners, labeled. Never put cleaners in the sealer sprayer",
     "Plastic buckets and a measuring cup for mixing", "Skimmer cover and plastic sheeting to keep runoff out of the pool",
     "Painter's tape"];
-  if (gripHere) tools.push("3/8 inch nap roller and roller pole");
+  if (gripHere) tools.push("Sprayer for the Cobble Loc, a roller to back-roll, a mixing bucket and stir stick");
   else tools.push("Roller if you'd rather roll it on", "1 inch foam rollers for back rolling", "Lots of clean absorbent towels (wrap one on a push broom for decks)");
   const ppe = ["Safety goggles", "Chemical gloves", "Rubber boots"];
   if ((flags.rust && s.rustOk) || (!gripHere && sealer !== "inv")) ppe.push("Respirator (Rust Eraser and Nano)");
@@ -163,12 +163,14 @@ const SEAL_STEPS = `<ol>
 <li>Next coat as soon as the sheen goes away.</li>
 <li>Foot traffic after 6 hours, cars after 48 hours. Clean up Enhanced (Nano) with mineral spirits, Natural (Invisible) with soap and water.</li></ol>`;
 
-const GRIP_STEPS = `<div class="card note"><h2>Cobble GRIP, pool deck only</h2>
-<p class="muted">This task calls for it. Never on coping or driveways: it shortens the life of the stone.</p><ol>
+const GRIP_STEPS = `<div class="card note"><h2>Cobble Loc with Grip, pool deck and steps only</h2>
+<p class="muted">This task calls for it. Never on coping or driveways. Needs 50°F or warmer, air and stone.</p><ol>
 <li>The stone must be free of old sealer. If it was sealed before, use <b>Extractor</b> first: straight, 10 to 20 minutes until the surface whitens, then pressure wash and rinse. Keep it out of the pool and drains.</li>
-<li>Etch with Etch &amp; Clean first.</li>
-<li>3/8 inch nap roller, don't let it puddle. 1 thin coat, or 2 on bare stone, at 300 to 500 SF a gallon. Roll the second coat crosswise after 4 hours.</li>
-<li>Walk on it once dry (2 to 6 hours). Full cure 48 to 72 hours. No more often than every 18 months.</li></ol></div>`;
+<li>Etch with Etch &amp; Clean, rinse, and let the stone dry completely.</li>
+<li><b>Mix:</b> stir Part A and Part B together for 2 to 5 minutes, then add the same amount of water (1 to 1). Mix only what you'll use: it can't be kept once mixed.</li>
+<li><b>Apply:</b> spray a thin, even coat, keep a wet edge, and back-roll any puddles or runs. About 200 to 300 SF a gallon. Start at the far side or top step and work back, so you never step on wet sealer.</li>
+<li><b>Coat 2</b> (bare or stripped stone): 2 to 6 hours later, crosswise to the first. Before you walk on coat 1, touch it: it must be dry, not tacky.</li>
+<li>Full cure 48 to 72 hours. Tell the customer light use only until then.</li></ol></div>`;
 
 // ---------- sign-in (same as the buildout page) ----------
 function signInForm(note = "") {
@@ -219,10 +221,9 @@ async function loadWeather(lat, lon) {
 }
 function wxCard(gripHere) {
   if (!WX) return `<div class="card"><h2>Weather, next 24 hours</h2><p class="muted" style="margin:0">Checking the forecast…</p></div>`;
-  if (WX.err) return `<div class="card"><h2>Weather, next 24 hours</h2><p class="muted" style="margin:0">Couldn't get the forecast. Check your weather app: sealers need 45°F or warmer (Cobble GRIP 50°F to 100°F) and no rain until dry.</p></div>`;
+  if (WX.err) return `<div class="card"><h2>Weather, next 24 hours</h2><p class="muted" style="margin:0">Couldn't get the forecast. Check your weather app: sealers need 45°F or warmer (Cobble Loc with Grip 50°F) and no rain until dry.</p></div>`;
   const lowMin = gripHere ? 50 : 45, warn = [];
-  if (WX.min < lowMin) warn.push(`It gets down to ${WX.min}°F. ${gripHere ? "Cobble GRIP" : "Sealer"} needs ${lowMin}°F or warmer until it's dry.`);
-  if (gripHere && WX.max > 100) warn.push(`It gets up to ${WX.max}°F. Cobble GRIP needs to stay under 100°F.`);
+  if (WX.min < lowMin) warn.push(`It gets down to ${WX.min}°F. ${gripHere ? "Cobble Loc with Grip" : "Sealer"} needs ${lowMin}°F or warmer until it's dry.`);
   if (WX.rain >= 40) warn.push(`Up to ${WX.rain}% chance of rain. Don't seal unless it will be dry before the rain.`);
   return `<div class="card ${warn.length ? "alert" : "note"}"><h2>Weather, next 24 hours</h2>
     <p style="margin:0">Low ${WX.min}°F, high ${WX.max}°F, rain chance up to ${WX.rain}%.</p>
@@ -276,7 +277,7 @@ function render() {
     ${task.title ? `<div class="muted">${esc(task.title)}</div>` : ""}
     <div style="margin-top:6px"><span class="tag">Coping: ${esc(job.coping || "not filled in")}</span><span class="tag">Deck: ${esc(job.decking || "not filled in")}</span>
     <span class="tag ${sealer ? "yes" : "no"}">Sealer Type: ${esc(job.sealer || "not filled in")}</span>
-    ${flags.rust ? `<span class="tag">Task calls for Rust Eraser</span>` : ""}${flags.grip ? `<span class="tag">Task calls for Cobble GRIP</span>` : ""}</div></div>`;
+    ${flags.rust ? `<span class="tag">Task calls for Rust Eraser</span>` : ""}${flags.grip ? `<span class="tag">Task calls for Cobble Loc with Grip</span>` : ""}</div></div>`;
   h += `<div class="card"><h2>What are you sealing?</h2>
     <div class="seg" id="area"><button data-a="coping" aria-pressed="${area === "coping"}">Coping</button><button data-a="deck" aria-pressed="${area === "deck"}">Pool deck / patio</button></div>
     <div class="seg" id="stone">${Object.entries(STONES).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === key}">${esc(v.name)}</button>`).join("")}</div>
@@ -284,14 +285,14 @@ function render() {
   if (s) {
     h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
       ${flags.rust ? `<h3>Rust</h3><p style="margin:0">${s.rust}${!s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>` : ""}
-      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Enhanced." : "."}` : `<b>Sealer Type isn't filled in on the job. Call Corey or Christie before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Enhanced.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
+      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble Loc with Grip</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Enhanced." : "."}` : `<b>Sealer Type isn't filled in on the job. Call Corey or Christie before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Enhanced.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
     if (D.job && D.job.lat != null) h += wxCard(gripHere);
     h += SAFETY(flags, sealer);
     h += QUESTIONS(cond);
     h += KIT(s, flags, area, gripHere, sealer, cond);
     h += cond.mildew && cond.haze ? `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags, cond, area)}</div>` : `<div class="card"><h2>Day 1: clean</h2><p class="muted" style="margin:0">Answer the two questions above and the cleaning steps show here.</p></div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
-    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
+    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble Loc with Grip. It only goes on <b>travertine pool decks and steps</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
   }
   h += s ? `<details class="card"><summary>Mixes, weather and timing</summary>${MORE(s, flags)}</details>` : SAFETY(flags, "");
   main.innerHTML = h;
