@@ -53,10 +53,10 @@ const STONES = {
   flag: { name: "Flagstone", sub: "Oklahoma, Silver Mist, Arizona Rosa", stone: "Sandstone, porous. Silver Mist is the gray one, Arizona Rosa is pink.",
     clean: "Total Klean (plus bleach if needed). <b>No Etch &amp; Clean.</b>", etch: false,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
-    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey or Christie.", rustOk: false,
+    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey or Christie.", rustOk: false, klean: "3 parts water to 1 part Klean",
     seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Enhanced can darken gray stone a lot.", nanoPick: false },
   leuders: { name: "Leuders limestone", sub: "", stone: "Texas limestone, semi-porous.",
-    clean: "Total Klean (plus bleach if needed). If the Leuders is <b>very smooth</b>, follow with Etch &amp; Clean.", etch: "smooth",
+    clean: "Total Klean (plus bleach if needed). then Etch &amp; Clean.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
     seal: "Semi-porous stone: about 100 to 200 SF a gallon per coat. 2 coats." },
@@ -72,7 +72,7 @@ const STONES = {
     seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Enhanced is Corey's pick for sandblasted marble.", nanoPick: true },
   pavers: { name: "Concrete pavers", sub: "", stone: "Concrete, semi-porous. Efflorescence is common.",
     clean: "Total Klean (plus bleach if needed).", etch: false,
-    efflo: "Total Prep at <b>4 water to 1 Prep</b>.",
+    efflo: "Total Prep at <b>4 water to 1 Prep</b>.", prep: "4 parts water to 1 part Prep",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
     seal: "Semi-porous: about 100 to 200 SF a gallon per coat. 2 coats. No Cobble GRIP on driveways, or on pavers laid over a concrete slab." },
 };
@@ -87,29 +87,27 @@ function guessStone(text) {
   return null;
 }
 
-const EVERY = `
-<div class="card alert"><h2>Safety first</h2><ul>
-<li>Goggles and chemical gloves for every product. A respirator for Rust Eraser and Nano Enhancer.</li>
-<li><b>Never mix bleach with Etch &amp; Clean, Total Prep, Rust Eraser or Extractor.</b> They are acids. Together they make chlorine gas.</li>
-<li>Never mix Total Klean, Total Prep and Etch &amp; Clean together. Rinse everything off between products.</li>
-<li>Keep chemicals and rinse water out of the pool and drains: cover the skimmer and rinse away from the water. Protect plants, glass, metal and anodized aluminum.</li>
-<li>Test a small, out-of-sight spot first with each product.</li></ul></div>
-<div class="card"><h2>Mixes</h2><ul>
-<li><b>Total Klean:</b> 2 parts water to 1 part Klean.</li>
-<li><b>Bleach</b> (only for algae or mildew): 1 part 12.5% liquid chlorine to 4 parts of the Klean mix.</li>
+const SAFETY = (flags, sealer) => `<div class="card alert"><h2>Safety first</h2><ul>
+<li>Goggles and chemical gloves for every product.${flags.rust ? " A respirator for Rust Eraser." : ""}${sealer === "inv" ? "" : " A respirator for the Enhanced sealer (Nano)."}</li>
+<li><b>Never mix bleach with Etch &amp; Clean or Total Prep${flags.rust ? ", Rust Eraser" : ""}${flags.grip ? " or Extractor" : ""}.</b> They are acids. Together they make chlorine gas. Rinse everything off between products.</li>
+<li>Keep chemicals and rinse water out of the pool and drains: cover the skimmer and rinse away from the water. Protect plants, glass and metal.</li></ul></div>`;
+const MORE = (s, flags) => `<div class="card"><h2>Mixes</h2><ul>
+<li><b>Total Klean:</b> ${s.klean || "2 parts water to 1 part Klean"}. For algae or mildew, add 1 part 12.5% liquid chlorine to 4 parts of the Klean mix.</li>
 <li><b>Total Prep:</b> always add Prep to the water, never water to Prep. Cold water, plastic containers only.</li>
-<li><b>Rust Eraser</b>, only when the task calls for it: never full strength. Heavy rust 1 water to 2 Rust Eraser, moderate 1 to 1, light 2 water to 1. Plastic sprayer only. Never on flagstone.</li>
-<li><b>Etch &amp; Clean, Extractor and all sealers:</b> straight, no water.</li></ul></div>
+${flags.rust ? `<li><b>Rust Eraser:</b> never full strength. Heavy rust 1 water to 2 Rust Eraser, moderate 1 to 1, light 2 water to 1. Plastic sprayer only. Never on flagstone.</li>` : ""}
+<li><b>Etch &amp; Clean and all sealers:</b> straight, no water.</li></ul></div>
 <div class="card"><h2>Weather and timing</h2><ul>
-<li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry. Cobble GRIP: 50°F to 100°F.</li>
+<li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry.${flags.grip ? " Cobble GRIP: 50°F to 100°F." : ""}</li>
 <li>Seal on a cool, dry surface. If the stone is hot from the sun, wet it down and let it dry first. No rain until it's dry.</li>
 <li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
 <li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey or Christie.</li></ul></div>`;
 
-function KIT(s, flags, area, gripHere, sealer) {
-  const chem = ["Total Klean", "Bleach (12.5% liquid chlorine), in case of algae or mildew"];
+function KIT(s, flags, area, gripHere, sealer, c) {
+  const chem = [];
+  if (c.mildew === "yes" || !s.etch) chem.push("Total Klean");
+  if (c.mildew === "yes") chem.push("Bleach (12.5% liquid chlorine)");
   if (s.etch) chem.push("Total Etch &amp; Clean");
-  chem.push("Total Prep (for heavy efflorescence)");
+  if (c.haze === "yes") chem.push("Total Prep");
   if (flags.rust && s.rustOk) chem.push("Total Rust Eraser");
   if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble GRIP"); }
   else chem.push(sealer === "nano" ? "Stone Show Nano Enhancer" : sealer === "inv" ? "Stone Show H2O Invisible" : "Sealer: check the job's Sealer Type first");
@@ -124,19 +122,38 @@ function KIT(s, flags, area, gripHere, sealer) {
   else tools.push("Roller if you'd rather roll it on", "1 inch foam rollers for back rolling", "Lots of clean absorbent towels (wrap one on a push broom for decks)");
   const ppe = ["Safety goggles", "Chemical gloves", "Rubber boots"];
   if ((flags.rust && s.rustOk) || (!gripHere && sealer !== "inv")) ppe.push("Respirator (Rust Eraser and Nano)");
-  return `<div class="card"><h2>What to bring</h2>
+  return `<details class="card"><summary>What to bring</summary>
     <h3>Products</h3><ul>${chem.map((x) => `<li>${x}</li>`).join("")}</ul>
     <h3>Tools</h3><ul>${tools.map((x) => `<li>${x}</li>`).join("")}</ul>
     <h3>Safety gear</h3><ul>${ppe.map((x) => `<li>${x}</li>`).join("")}</ul>
-    <p class="muted" style="margin-bottom:0">Not sure how much product to bring? Ask the office: they work it out from the square feet.</p></div>`;
+    <p class="muted" style="margin-bottom:0">Not sure how much product to bring? Ask the office: they work it out from the square feet.</p></details>`;
 }
-const CLEAN_STEPS = (s, flags) => `<ol>
-<li>Sweep or blow off the area.</li>
-<li>Total Klean (plus bleach if there's algae or mildew). Pump sprayer. Scrub coping with the Ryobi scrubber; use the surface cleaner on decks. Rinse well.</li>
-${s.etch ? `<li><b>Etch &amp; Clean${s.etch === "smooth" ? " (very smooth Leuders only)" : ""}:</b> enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.</li>` : ""}
-<li>Lots of white efflorescence? Wet the stone with fresh water, apply Total Prep, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.</li>
-${flags.rust && s.rustOk ? `<li><b>Rust spots (this task calls for it):</b> stone must be clean and <b>dry</b>. Spray Rust Eraser, leave 10 to 20 minutes, brush heavy spots, rinse.</li>` : ""}
-<li>Leave it to dry overnight.</li></ol>`;
+const CLEAN_STEPS = (s, flags, c, area) => {
+  const scrub = area === "deck" ? "use the surface cleaner" : "scrub with the Ryobi scrubber";
+  const klean = s.klean || "2 parts water to 1 part Klean";
+  const st = ["Sweep or blow off the area."];
+  if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer, ${scrub}, rinse well.`);
+  else if (!s.etch) st.push(`<b>Total Klean</b> (${klean}). Pump sprayer, ${scrub}, rinse well.`);
+  if (c.haze === "yes") st.push(`<b>Total Prep</b> (${s.prep || "2 parts water to 1 part Prep"}): wet the stone with fresh water first, apply, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.`);
+  if (s.etch) st.push(`<b>Etch &amp; Clean</b> (straight): enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.`);
+  if (flags.rust && s.rustOk) st.push(`<b>Rust Eraser (this task calls for it):</b> stone must be clean and <b>dry</b>, so let it dry after the rinse first. Spray it on, leave 10 to 20 minutes, brush heavy spots, rinse.`);
+  // Between products (Corey, Dec 16): a full rinse before the next one goes on. Bleach left on the stone + an acid = chlorine gas.
+  const between = (x, i) => {
+    const next = st[i + 1] && /^<b>(Total Prep|Etch|Rust)/.test(st[i + 1]);
+    if (!next || i === 0) return x;
+    x = x.replace(/, rinse well\.$/, ".");
+    const bleach = /bleach/.test(x);
+    return x + ` <b>Then rinse until no ${bleach ? "suds or bleach smell" : "product"} is left</b>${bleach ? ": bleach left on the stone plus the next product makes chlorine gas" : ""}. ${/^<b>Rust/.test(st[i + 1]) ? "" : " The stone can stay wet for the next step."}`;
+  };
+  for (let i = 0; i < st.length; i++) st[i] = between(st[i], i);
+  st.push("Leave it to dry overnight.");
+  return `<ol>${st.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+};
+function QUESTIONS(c) {
+  const yn = (k, q) => `<p style="margin:8px 0 2px"><b>${q}</b></p><div class="seg" data-q="${k}">
+    <button data-v="yes" aria-pressed="${c[k] === "yes"}">Yes</button><button data-v="no" aria-pressed="${c[k] === "no"}">No</button></div>`;
+  return `<div class="card"><h2>Look at the stone</h2>${yn("mildew", "Any algae or mildew?")}${yn("haze", "Any white haze (efflorescence)?")}</div>`;
+}
 
 const SEAL_STEPS = `<ol>
 <li>Shake well. Tape off anything that shouldn't get sealer.</li>
@@ -186,6 +203,7 @@ async function call(body) {
 }
 
 let D = { job: null, task: null }, area = "coping", pick = {};
+const cond = {};
 let WX = null; // {min, max, rain, at} next 24 h, or {err}
 async function loadWeather(lat, lon) {
   try {
@@ -265,21 +283,22 @@ function render() {
     ${stoneStatus(key, field)}</div>`;
   if (s) {
     h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
-      <h3>Clean</h3><p style="margin:0">${s.clean}</p>
-      <h3>Efflorescence</h3><p style="margin:0">${s.efflo}</p>
-      <h3>Rust</h3><p style="margin:0">${s.rust}${flags.rust && !s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>
+      ${flags.rust ? `<h3>Rust</h3><p style="margin:0">${s.rust}${!s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>` : ""}
       <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble GRIP</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Enhanced." : "."}` : `<b>Sealer Type isn't filled in on the job. Call Corey or Christie before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Enhanced.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
     if (D.job && D.job.lat != null) h += wxCard(gripHere);
-    h += KIT(s, flags, area, gripHere, sealer);
-    h += `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags)}</div>`;
+    h += SAFETY(flags, sealer);
+    h += QUESTIONS(cond);
+    h += KIT(s, flags, area, gripHere, sealer, cond);
+    h += cond.mildew && cond.haze ? `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags, cond, area)}</div>` : `<div class="card"><h2>Day 1: clean</h2><p class="muted" style="margin:0">Answer the two questions above and the cleaning steps show here.</p></div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
     if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble GRIP. It only goes on <b>travertine pool decks</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
   }
-  h += `<details class="card" open><summary>Safety, mixes and weather (every job)</summary>${EVERY}</details>`;
+  h += s ? `<details class="card"><summary>Mixes, weather and timing</summary>${MORE(s, flags)}</details>` : SAFETY(flags, "");
   main.innerHTML = h;
   $("#area").onclick = (e) => { const b = e.target.closest("button"); if (b) { area = b.dataset.a; pick.areaSet = true; save(); render(); } };
   $("#stone").onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
     if (area === "coping" && D.job && D.job.jn_id) confirmStone(b.dataset.k); else { pick[area] = b.dataset.k; save(); render(); } };
+  main.querySelectorAll("[data-q]").forEach((g) => g.onclick = (e) => { const b = e.target.closest("button"); if (b) { cond[g.dataset.q] = b.dataset.v; render(); } });
   const cb = $("#confirmStone"); if (cb) cb.onclick = () => confirmStone(pick.coping || guessStone(D.job && D.job.coping));
 }
 const pkey = () => "swp_stone_pick_" + (q.get("job") || q.get("task") || "none");
