@@ -132,8 +132,8 @@ const CLEAN_STEPS = (s, flags, c, area) => {
   const scrub = area === "deck" ? "use the surface cleaner" : "scrub with the Ryobi scrubber";
   const klean = s.klean || "2 parts water to 1 part Klean";
   const st = ["Sweep or blow off the area."];
-  if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer, ${scrub}, rinse well.`);
-  else if (!s.etch) st.push(`<b>Total Klean</b> (${klean}). Pump sprayer, ${scrub}, rinse well.`);
+  if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
+  else if (!s.etch) st.push(`<b>Total Klean</b> (${klean}). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
   if (c.haze === "yes") st.push(`<b>Total Prep</b> (${s.prep || "2 parts water to 1 part Prep"}): wet the stone with fresh water first, apply, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.`);
   if (s.etch) st.push(`<b>Etch &amp; Clean</b> (straight): enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.`);
   if (flags.rust && s.rustOk) st.push(`<b>Rust Eraser (this task calls for it):</b> stone must be clean and <b>dry</b>, so let it dry after the rinse first. Spray it on, leave 10 to 20 minutes, brush heavy spots, rinse.`);
@@ -141,7 +141,7 @@ const CLEAN_STEPS = (s, flags, c, area) => {
   const between = (x, i) => {
     const next = st[i + 1] && /^<b>(Total Prep|Etch|Rust)/.test(st[i + 1]);
     if (!next || i === 0) return x;
-    x = x.replace(/, rinse well\.$/, ".");
+    x = x.replace(/ and rinse well\.$/, ".");
     const bleach = /bleach/.test(x);
     return x + ` <b>Then rinse until no ${bleach ? "suds or bleach smell" : "product"} is left</b>${bleach ? ": bleach left on the stone plus the next product makes chlorine gas" : ""}. ${/^<b>Rust/.test(st[i + 1]) ? "" : " The stone can stay wet for the next step."}`;
   };
