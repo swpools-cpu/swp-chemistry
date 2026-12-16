@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealing Quote · SWP Hub</title>
+<link rel="icon" href="../app/icon-192.png">
+<!-- Stone sealing + mastic quote calculator (Corey, Dec 16 2026). Costs are NOT in this file: the repo is public.
+     All numbers come from the seal-quote function; techs get only the quote, office (Corey, Christie) gets the full picture. -->
+<style>
+  :root { --navy:#0b2d4a; --blue:#1f6fb2; --line:#d9e1ea; --bg:#f4f7fa; --bad:#b3261e; --ok:#1d7a46; --muted:#5b6b7b; --teal:#0f7c7c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#132233; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header a { color:#cfe3f5; font-size:15px; text-decoration:none; min-height:44px; display:flex; align-items:center; }
+  main { max-width:720px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .card h2 { font-size:17px; margin:0 0 8px; color:var(--navy); }
+  .muted { color:var(--muted); font-size:14px; }
+  .seg { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
+  .seg button { font:inherit; font-size:15px; min-height:44px; padding:8px 14px; border-radius:22px; border:1px solid var(--line); background:#fff; color:#132233; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  label.f { display:block; font-size:14px; color:var(--muted); margin:6px 0 10px; }
+  input[type=number], input[type=text], input[type=email], input[type=password], select { display:block; width:100%; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:7px; margin-top:3px; background:#fff; color:#132233; min-height:44px; }
+  .chk { display:flex; align-items:center; gap:10px; min-height:44px; font-size:16px; }
+  .chk input { width:22px; height:22px; }
+  .sub { margin:0 0 6px 32px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .quote { position:sticky; top:68px; z-index:4; border-left:6px solid var(--teal); }
+  .quote .n { font-size:42px; font-weight:700; color:var(--teal); line-height:1.1; }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  th, td { text-align:left; padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  td.r, th.r { text-align:right; white-space:nowrap; }
+  tfoot td { font-weight:700; border-bottom:0; }
+  details summary { cursor:pointer; color:var(--blue); min-height:44px; display:flex; align-items:center; font-weight:600; }
+  .ed input { width:6em; display:inline-block; min-height:36px; padding:5px 6px; }
+  .btn { font:inherit; padding:10px 16px; min-height:44px; border-radius:8px; border:1px solid var(--blue); background:var(--blue); color:#fff; cursor:pointer; }
+  .warn { color:var(--bad); }
+</style>
+</head>
+<body>
+<header><a href="../app/">← Hub</a><h1>Sealing &amp; mastic quote</h1></header>
+<main id="main"><p class="muted">Loading…</p></main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const URL_ = "https://rfccmwkurbtxthvplkiv.supabase.co";
+const KEY = "sb_publishable_fWlbVXQjH5IJ4gnO2vrNIw_LqXxJqNd";
+const sb = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (v) => "$" + Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const main = $("#main");
+
+function signInForm(note = "") {
+  main.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto"><h2>Sign in</h2>
+    <p class="muted">Use the same email and PIN as the hub. ${esc(note)}</p>
+    <form id="pinForm"><label class="f">Email<input type="email" id="em" autocomplete="email" required></label>
+    <label class="f">PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Sign in</button> <span id="err" class="muted"></span></form></div>`;
+  $("#em").value = localStorage.getItem("swp_last_email") || "";
+  $("#pinForm").onsubmit = async (e) => {
+    e.preventDefault(); $("#err").textContent = "Signing in…";
+    try {
+      const email = $("#em").value.trim();
+      const { data, error } = await sb.functions.invoke("pin-login", { body: { action: "login", email, pin: $("#pin").value.replace(/\D/g, "") } });
+      if (error || !data?.token_hash) throw new Error("That did not work. Try again.");
+      const v = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+      if (v.error) throw new Error("That did not work. Try again.");
+      localStorage.setItem("swp_last_email", email); boot();
+    } catch (err) { $("#err").textContent = err.message; }
+  };
+}
+async function call(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("signin");
+  const r = await fetch(`${URL_}/functions/v1/seal-quote`, { method: "POST",
+    headers: { "content-type": "application/json", apikey: KEY, Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error("signin");
+  if (!r.ok) throw new Error(d.detail || d.error || "error");
+  return d;
+}
+
+const SKEY = "swp_seal_quote_v1";
+const DEF = { job: "", sf: 0, stone: "porous", area: "deck", clean: { on: false }, bleach: { on: false }, etch: { on: false, sf: "" },
+  strip: { on: false, sf: "" }, efflo: { on: false, sf: "" }, rust: { on: false, sf: "" },
+  seal: { on: true, p: "ssh2o", coats: 2, size: "" }, mastic: { on: false, lf: 0, type: "replace" } };
+let S = JSON.parse(JSON.stringify(DEF));
+try { const d = JSON.parse(localStorage.getItem(SKEY) || "null"); if (d) S = Object.assign(S, d); } catch {}
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch {} };
+let CFG = null, R = null, busy = false, timer = null;
+const office = () => CFG && CFG.role === "office";
+const prods = (step) => CFG.products.filter((p) => p.step === step);
+
+function seg(id, opts, val) {
+  return `<div class="seg" id="${id}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${String(val) === String(v)}">${t}</button>`).join("")}</div>`;
+}
+function stepBox(k, title, hint) {
+  const s = S[k];
+  return `<label class="chk"><input type="checkbox" data-on="${k}" ${s.on ? "checked" : ""}>${title}</label>` +
+    (s.on && k !== "clean" ? `<div class="sub"><label class="f">Square feet ${hint ? `(${hint})` : ""}<input type="number" inputmode="decimal" min="0" data-sf="${k}" placeholder="Same as job" value="${esc(s.sf)}"></label></div>` : "") +
+    (s.on && k === "clean" ? `<div class="sub"><label class="chk"><input type="checkbox" data-on="bleach" ${S.bleach.on ? "checked" : ""}>Add bleach (algae or mildew)</label></div>` : "");
+}
+
+function inputsHTML() {
+  const sp = CFG.products.find((p) => p.id === S.seal.p) || prods("seal")[0];
+  const mt = CFG.mastic?.types || [];
+  return `<div class="card"><h2>The job</h2>
+    <label class="f">Job (optional)<input type="text" id="job" value="${esc(S.job)}"></label>
+    <label class="f">Square feet of stone<input type="number" inputmode="decimal" min="0" id="sf" value="${esc(S.sf || "")}"></label>
+    <div class="muted">Stone</div>${seg("stone", [["porous", "Porous (travertine, sandstone)"], ["semi", "Semi-porous (Leuders, pavers)"], ["dense", "Dense (marble)"]], S.stone)}
+    <div class="muted">Area</div>${seg("area", [["coping", "Coping"], ["deck", "Pool deck / steps"], ["drive", "Driveway"]], S.area)}</div>
+  <div class="card"><h2>Cleaning</h2>
+    ${stepBox("clean", "Total Klean (dirt, algae, mildew)")}
+    ${stepBox("etch", "Etch &amp; Clean")}
+    ${stepBox("strip", "Strip old sealer (Extractor)")}
+    ${stepBox("efflo", "Total Prep (white haze)")}
+    ${stepBox("rust", "Rust spots", "rust area only")}</div>
+  <div class="card"><h2>Seal</h2>
+    <label class="chk"><input type="checkbox" data-on="seal" ${S.seal.on ? "checked" : ""}>Seal the stone</label>
+    ${S.seal.on ? `<label class="f">Sealer<select id="sealp">${prods("seal").map((p) => `<option value="${p.id}" ${p.id === sp.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <div class="muted">Coats</div>${seg("coats", [[1, "1"], [2, "2"], [3, "3"]], S.seal.coats)}
+    ${sp.whole ? `<label class="f">Kit size (it can't be kept once mixed)<select id="size"><option value="">Cheapest that covers it</option>${sp.sizes.map((z, i) => `<option value="${i}" ${String(S.seal.size) === String(i) ? "selected" : ""}>${esc(z[0])}</option>`).join("")}</select></label>` : ""}` : ""}</div>
+  ${mt.length ? `<div class="card"><h2>Mastic</h2>
+    <label class="chk"><input type="checkbox" data-on="mastic" ${S.mastic.on ? "checked" : ""}>${esc(mt[0].name)}</label>
+    ${S.mastic.on ? `<div class="sub"><label class="f">Linear feet<input type="number" inputmode="decimal" min="0" id="mlf" value="${esc(S.mastic.lf || "")}"></label></div>` : ""}</div>` : ""}`;
+}
+
+function resultHTML() {
+  if (!R) return `<div class="card quote"><div class="muted">Quote this</div><div class="n">…</div></div>`;
+  if (!office()) return `<div class="card quote"><div class="muted">Quote this</div><div class="n">${money(R.quote)}</div>
+    <div class="muted">Includes everything checked below. Questions on price? Call Corey or Christie.</div></div>`;
+  const pct = R.cost ? Math.round((R.quote / R.cost - 1) * 100) : 0;
+  return `<div class="card quote"><div class="muted">Quote this</div><div class="n">${money(R.quote)}</div>
+    <div class="muted">Your cost ${money(R.cost)} · profit ${money(R.quote - R.cost)} (${pct}% markup)${R.usedFloor ? ". The price book came in under cost + 45%, so this is cost + 45%." : ""}</div>
+    <div style="margin-top:6px">Cost + 45%: ${money(R.f45)} · Cost + 50%: ${money(R.f50)}</div>
+    <div class="muted" style="margin-top:4px">Matt and Gary see ${money(R.techQuote)} (never below cost + 50%).</div></div>`;
+}
+function officeDetail() {
+  if (!office() || !R) return "";
+  return `<div class="card"><h2>How the price adds up</h2><table><thead><tr><th>Charge</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Price</th></tr></thead><tbody>
+    ${R.rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="r">${r.sf} ${r.unit || "SF"}</td><td class="r">${money(r.rate)}</td><td class="r">${money(r.price)}${r.min ? " (min)" : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nothing to charge yet.</td></tr>`}
+    </tbody><tfoot><tr><td>Price book total</td><td></td><td></td><td class="r">${money(R.book)}</td></tr></tfoot></table>
+    <p class="muted">$8.05/SF with a 50 SF minimum; add-ons with a $50 minimum: Etch &amp; Clean $1/SF, Total Prep $1/SF, strip $2/SF, rust $2/SF. Mastic from the price book per LF.</p></div>
+  <div class="card"><h2>Your cost</h2><table><thead><tr><th>Item</th><th class="r">Used</th><th class="r">Buy</th><th class="r">Cost</th></tr></thead><tbody>
+    ${R.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="r">${l.gal != null ? l.gal + " gal" : l.hrs != null ? l.hrs + " hr" : ""}</td><td class="r">${esc(l.buy)}</td><td class="r">${money(l.cost)}</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${money(R.cost)}</td></tr></tfoot></table></div>
+  ${settingsHTML()}`;
+}
+function settingsHTML() {
+  const L = CFG.lab, M = CFG.mastic || { types: [] };
+  return `<details class="card" id="settings"><summary>Costs, coverage and labor (office only, saved for everyone)</summary>
+    <p class="muted">Cost per container. Coverage is SF per ready-to-use gallon per coat: porous / semi / dense. Water parts = parts water per part product.</p>
+    <div style="overflow-x:auto"><table class="ed"><thead><tr><th>Product</th><th>Size</th><th>Cost</th><th>Water</th><th>Por.</th><th>Semi</th><th>Dense</th></tr></thead><tbody>
+    ${CFG.products.map((p) => p.sizes.map((z, i) => `<tr><td>${i ? "" : esc(p.name)}</td><td>${esc(z[0])}</td><td><input type="number" step="0.01" data-pc="${p.id}:${i}" value="${z[2]}"></td>${i ? "<td></td><td></td><td></td><td></td>" : `<td><input type="number" step="0.5" data-pw="${p.id}" value="${p.w}"></td>${p.cov.map((c, j) => `<td><input type="number" step="5" data-pv="${p.id}:${j}" value="${c}"></td>`).join("")}`}</tr>`).join("")).join("")}
+    </tbody></table></div>
+    <h2 style="margin-top:12px">Labor</h2>
+    <div class="row2"><label class="f">Tech cost per hour<input type="number" step="0.5" data-lab="rate" value="${L.rate}"></label><label class="f">Setup, travel, cleanup per trip (hr)<input type="number" step="0.25" data-lab="setup" value="${L.setup}"></label>
+    <label class="f">Strip, SF/hr<input type="number" data-lab="strip" value="${L.strip}"></label><label class="f">Efflorescence, SF/hr<input type="number" data-lab="efflo" value="${L.efflo}"></label>
+    <label class="f">Rust, SF/hr<input type="number" data-lab="rust" value="${L.rust}"></label></div>
+    ${["coping", "deck", "drive"].map((a) => `<div class="row2"><label class="f">Clean, ${a}, SF/hr<input type="number" data-ar="${a}:clean" value="${L.ar[a].clean}"></label><label class="f">Seal per coat, ${a}, SF/hr<input type="number" data-ar="${a}:seal" value="${L.ar[a].seal}"></label></div>`).join("")}
+    ${M.types.length ? `<h2>Mastic</h2>${M.types.map((t) => `<div class="row2"><label class="f">${esc(t.name)}: price per LF<input type="number" step="0.01" data-mp="${t.id}" value="${t.price}"></label><label class="f">Cost per LF<input type="number" step="0.01" data-mc="${t.id}" value="${t.cost}"></label></div>`).join("")}
+    <label class="f">Mastic minimum charge<input type="number" step="1" data-mmin value="${M.min || 0}"></label>` : ""}
+    <button class="btn" id="saveCfg" type="button">Save for everyone</button> <span id="saved" class="muted"></span></details>`;
+}
+
+function render() {
+  const open = $("#settings")?.open;
+  main.innerHTML = `<div id="res">${resultHTML()}</div>${inputsHTML()}<div id="det">${officeDetail()}</div>`;
+  if (open && $("#settings")) $("#settings").open = true;
+  wire();
+}
+function renderResults() {
+  const open = $("#settings")?.open;
+  $("#res").innerHTML = resultHTML(); $("#det").innerHTML = officeDetail();
+  if (open && $("#settings")) $("#settings").open = true;
+  wireSettings();
+}
+function requote() { clearTimeout(timer); timer = setTimeout(async () => {
+  try { R = await call({ action: "quote", inputs: S }); renderResults(); }
+  catch (e) { if (e.message === "signin") signInForm(); else $("#res").innerHTML = `<div class="card warn">Couldn't work out the quote (${esc(e.message)}).</div>`; }
+}, 250); }
+function changed(full) { save(); if (full) render(); requote(); }
+
+function wire() {
+  $("#job").oninput = (e) => { S.job = e.target.value; save(); };
+  $("#sf").oninput = (e) => { S.sf = e.target.value; changed(false); };
+  for (const id of ["stone", "area", "coats"]) { const g = $("#" + id); if (g) g.onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
+    if (id === "coats") S.seal.coats = +b.dataset.v; else S[id] = b.dataset.v; changed(true); }; }
+  main.querySelectorAll("[data-on]").forEach((c) => c.onchange = () => { S[c.dataset.on].on = c.checked; changed(true); });
+  main.querySelectorAll("[data-sf]").forEach((c) => c.oninput = () => { S[c.dataset.sf].sf = c.value; changed(false); });
+  const sp = $("#sealp"); if (sp) sp.onchange = () => { S.seal.p = sp.value; S.seal.size = "";
+    if (sp.value === "cobble") S.etch.on = true; // Cobble Loc with Grip always goes on etched stone
+    changed(true); };
+  const sz = $("#size"); if (sz) sz.onchange = () => { S.seal.size = sz.value; changed(false); };
+  const ml = $("#mlf"); if (ml) ml.oninput = () => { S.mastic.lf = ml.value; changed(false); };
+  wireSettings();
+}
+function wireSettings() {
+  const b = $("#saveCfg"); if (!b) return;
+  b.onclick = async () => {
+    const products = CFG.products.map((p) => ({ id: p.id, w: +($(`[data-pw="${p.id}"]`)?.value ?? p.w),
+      cov: p.cov.map((c, j) => +($(`[data-pv="${p.id}:${j}"]`)?.value ?? c)),
+      sizes: p.sizes.map((z, i) => [z[0], z[1], +($(`[data-pc="${p.id}:${i}"]`)?.value ?? z[2])]) }));
+    const lab = JSON.parse(JSON.stringify(CFG.lab));
+    main.querySelectorAll("[data-lab]").forEach((i) => lab[i.dataset.lab] = +i.value);
+    main.querySelectorAll("[data-ar]").forEach((i) => { const [a, k] = i.dataset.ar.split(":"); lab.ar[a][k] = +i.value; });
+    const mastic = { min: +($("[data-mmin]")?.value ?? 0), types: (CFG.mastic?.types || []).map((t) => ({ id: t.id, price: +$(`[data-mp="${t.id}"]`).value, cost: +$(`[data-mc="${t.id}"]`).value })) };
+    $("#saved").textContent = "Saving…";
+    try { await call({ action: "save", products, lab, mastic }); CFG = await call({ action: "config" }); $("#saved").textContent = "Saved."; requote(); }
+    catch (e) { $("#saved").textContent = "Couldn't save (" + e.message + ")."; }
+  };
+}
+
+async function boot() {
+  try { CFG = await call({ action: "config" }); render(); requote(); }
+  catch (e) { if (e.message === "signin") signInForm(); else main.innerHTML = `<div class="card warn">Couldn't load (${esc(e.message)}).</div>`; }
+}
+boot();
+</script>
+</body>
+</html>
