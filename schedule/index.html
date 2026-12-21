@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schedule · SWP Hub</title>
+<link rel="icon" href="../app/icon-192.png">
+<style>
+  :root { --navy:#0b2d4a; --blue:#1f6fb2; --line:#d9e1ea; --bg:#f4f7fa; --warn:#b4570b; --ok:#1d7a46; --muted:#5b6b7b; --today:#d93025; --wk:#eef2f6; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin:0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#132233; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:20; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header a, header button.link { color:#cfe3f5; font-size:14px; background:none; border:0; cursor:pointer; text-decoration:none; padding:8px 0; }
+  main { padding:12px 16px 24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; max-width:980px; }
+  .card h2 { font-size:16px; margin:0 0 10px; color:var(--navy); }
+  label { display:block; font-size:13px; color:var(--muted); }
+  label > input { display:block; width:100%; margin-top:3px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  button.btn { font:inherit; min-height:44px; padding:8px 16px; border-radius:8px; border:1px solid var(--blue); background:var(--blue); color:#fff; cursor:pointer; }
+  button.btn.alt { background:#fff; color:var(--blue); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, a:focus-visible, .b:focus-visible { outline:3px solid #f2b705; outline-offset:2px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px; background:#e7eef6; color:var(--navy); margin-left:6px; vertical-align:1px; font-weight:600; }
+  .pill.warn { background:#fdebd9; color:var(--warn); }
+  .pill.ok { background:#dff3e7; color:var(--ok); }
+  .tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 10px; }
+  .tools .muted { flex:1; min-width:220px; }
+  /* Timeline */
+  .scroll { overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:10px; -webkit-overflow-scrolling:touch; }
+  .g { position:relative; }
+  .row { display:flex; border-top:1px solid var(--line); min-height:40px; }
+  .row.head { border-top:0; position:sticky; top:0; background:#fff; z-index:6; min-height:34px; }
+  .lab { position:sticky; left:0; z-index:5; flex:none; width:230px; background:#fff; border-right:1px solid var(--line); padding:8px 10px; font-size:14px; display:flex; align-items:center; gap:6px; }
+  .job .lab { font-weight:700; background:#f8fafc; }
+  .job .lab button { font:inherit; font-weight:700; background:none; border:0; padding:6px 4px; cursor:pointer; color:var(--navy); min-height:36px; text-align:left; }
+  .job .lab a { font-size:12px; font-weight:400; color:var(--blue); padding:6px 0; }
+  .job .lab .pill, .job .lab a { flex:none; margin-left:0; }
+  .job .lab button { flex:1; min-width:0; }
+  .stg .lab { padding-left:28px; color:#334; }
+  .tl { position:relative; flex:none; }
+  .cols { position:absolute; inset:0; display:flex; pointer-events:none; }
+  .cols div { flex:none; border-left:1px solid #edf1f5; }
+  .cols div.wk { background:var(--wk); }
+  .cols div.mon { border-left-color:#c9d3de; }
+  .head .tl { font-size:12px; color:var(--muted); }
+  .head .tl span { position:absolute; top:9px; white-space:nowrap; }
+  .b { position:absolute; top:8px; height:24px; border-radius:6px; cursor:grab; touch-action:none; box-shadow:0 1px 2px #0003; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px; user-select:none; -webkit-user-select:none; }
+  .b.done { opacity:.45; cursor:default; background-image:repeating-linear-gradient(45deg,#fff3 0 4px,transparent 4px 8px); }
+  .b.lock { cursor:pointer; outline:2px dashed #fff8; outline-offset:-3px; }
+  .b.drag { cursor:grabbing; outline:2px solid #132233; z-index:4; }
+  .job .b { top:11px; height:18px; border-radius:3px; box-shadow:none; cursor:default; }
+  .t { position:absolute; top:11px; font-size:12px; color:var(--muted); white-space:nowrap; pointer-events:none; }
+  .today { position:absolute; top:0; bottom:0; width:2px; background:var(--today); z-index:3; pointer-events:none; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:var(--muted); margin-top:10px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  /* Dialog */
+  dialog { border:0; border-radius:12px; padding:0; width:min(640px, 94vw); max-height:88vh; box-shadow:0 10px 40px #0005; }
+  dialog::backdrop { background:#0b2d4a66; }
+  .dh { background:var(--navy); color:#fff; padding:12px 16px; font-weight:700; }
+  .db { padding:12px 16px; overflow:auto; max-height:62vh; }
+  .df { padding:10px 16px; border-top:1px solid var(--line); display:flex; gap:10px; justify-content:flex-end; align-items:center; flex-wrap:wrap; }
+  .df .muted { flex:1; }
+  .db h3 { font-size:14px; margin:12px 0 4px; color:var(--navy); }
+  .it { display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid #eef2f6; font-size:14px; }
+  .it input { width:22px; height:22px; flex:none; margin-top:1px; }
+  .it .d { color:var(--muted); font-size:13px; }
+  .warnbox { background:#fdebd9; color:#7a3a05; border-radius:8px; padding:8px 10px; font-size:14px; margin:8px 0; }
+  .lockbox { background:#eef2f6; border-radius:8px; padding:8px 10px; font-size:13px; color:#334; margin:8px 0; }
+  .stepper { display:flex; gap:8px; align-items:center; margin:8px 0; }
+  .stepper input { width:90px; font:inherit; font-size:16px; padding:8px; border:1px solid var(--line); border-radius:7px; text-align:center; }
+  .stepper button { min-width:44px; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Construction schedule</h1>
+  <a href="../buildout/">Buildout sheets</a>
+  <a href="../app/">Hub</a>
+  <button class="link" id="signOut" hidden>Sign out</button>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+
+<dialog id="dlg">
+  <div class="dh" id="dlgTitle">Move</div>
+  <div class="db" id="dlgBody"></div>
+  <div class="df"><span class="muted" id="dlgMsg"></span><button class="btn alt" id="dlgCancel">Cancel</button><button class="btn" id="dlgOk">Move selected</button></div>
+</dialog>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const URL_ = "https://rfccmwkurbtxthvplkiv.supabase.co";
+const KEY = "sb_publishable_fWlbVXQjH5IJ4gnO2vrNIw_LqXxJqNd";
+// Same project + default storage key as the hub app, so a hub sign-in carries over on this site.
+const sb = createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const main = $("#main");
+const DAY = 30;            // px per day
+const LAB = 230;           // label column width
+let data = null;
+const open = new Set(JSON.parse(localStorage.getItem("swp_sched_open") || "[]"));
+
+async function call(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("signin");
+  const r = await fetch(`${URL_}/functions/v1/buildout`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: KEY, Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 403) throw new Error(d.error === "owners_only" ? "owners_only" : "not_office");
+  if (!r.ok) { const e = new Error(d.detail || d.error || "error"); e.data = d; throw e; }
+  return d;
+}
+
+function signInForm(note = "") {
+  main.innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">
+    <h2>Sign in</h2>
+    <p class="muted">Use the same email and PIN as the hub. First time, or forgot your PIN? <a href="../app/">Sign in at the hub</a> (it emails a code and sets your PIN), then come back here. ${esc(note)}</p>
+    <form id="pinForm">
+      <label>Email<input type="email" id="em" autocomplete="email" required></label><br>
+      <label>PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password" required></label><br>
+      <button class="btn" type="submit">Sign in</button> <span id="err" class="muted"></span>
+    </form></div>`;
+  $("#em").value = localStorage.getItem("swp_last_email") || "";
+  $("#pinForm").onsubmit = async (e) => {
+    e.preventDefault();
+    $("#err").textContent = "Signing in…";
+    try {
+      const email = $("#em").value.trim();
+      const { data, error } = await sb.functions.invoke("pin-login", { body: { action: "login", email, pin: $("#pin").value.replace(/\D/g, "") } });
+      if (error || !data?.token_hash) throw new Error("That did not work. Try again.");
+      const v = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+      if (v.error) throw new Error("That did not work. Try again.");
+      localStorage.setItem("swp_last_email", email);
+      route();
+    } catch (err) { $("#err").textContent = err.message; }
+  };
+}
+
+// ---------- dates (YYYY-MM-DD strings, no time zones) ----------
+const pd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const fd = (d) => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = pd(s); d.setUTCDate(d.getUTCDate() + n); return fd(d); };
+const diff = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+const HOL = ["12-24", "12-25", "12-31", "01-01"];
+const off = (s) => { const w = pd(s).getUTCDay(); return w === 0 || w === 6 || HOL.includes(s.slice(5)); };
+// Workdays from a to b (negative when b is earlier). Landing on a day off counts as the next workday.
+function workdays(a, b) {
+  let n = 0, d = a;
+  if (b > a) { while (d < b) { d = addDays(d, 1); if (!off(d)) n++; } if (off(b)) n++; }
+  else { while (d > b) { d = addDays(d, -1); if (!off(d)) n--; } }
+  return n;
+}
+const nice = (s) => s ? pd(s).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric" }) : "";
+const niceRange = (a, b) => a === b ? nice(a) : `${nice(a)} to ${nice(b)}`;
+const niceFrom = (txt) => String(txt ?? "").split(" to ").map(nice).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" to ");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// ---------- colours by sub ----------
+const PAL = ["#1f6fb2", "#8a5a2b", "#0a8f8f", "#b5651d", "#7a3fb0", "#00a05a", "#c2185b", "#4d7c0f", "#6b6f76", "#d97706", "#0f766e", "#9333ea"];
+const subColor = {};
+function colorOf(sub) {
+  if (!sub) return "#9aa4b1";
+  if (/in-house|southwest pools/i.test(sub)) return "#d93025";
+  if (!subColor[sub]) subColor[sub] = PAL[Object.keys(subColor).length % PAL.length];
+  return subColor[sub];
+}
+
+function render() {
+  const jobs = data.jobs;
+  const all = jobs.flatMap((j) => j.stages).filter((s) => s.start);
+  const t = today();
+  if (!all.length) { main.innerHTML = `<div class="card"><h2>No dated jobs yet</h2><p class="muted">Jobs show here once their Buildout sheet has a start date.</p></div>`; return; }
+  let first = all.map((s) => s.start).sort()[0], last = all.map((s) => s.end).sort().pop();
+  if (t < first) first = t;
+  first = addDays(first, -((pd(first).getUTCDay() + 6) % 7) - 7);   // Monday, a week before
+  last = addDays(last, 14);
+  const days = diff(first, last) + 1;
+  const W = days * DAY;
+  const x = (s) => diff(first, s) * DAY;
+  const cols = Array.from({ length: days }, (_, i) => { const d = addDays(first, i); const w = pd(d).getUTCDay(); return `<div class="${w === 0 || w === 6 ? "wk" : ""} ${w === 1 ? "mon" : ""}" style="width:${DAY}px"></div>`; }).join("");
+  const heads = Array.from({ length: days }, (_, i) => addDays(first, i)).filter((d) => pd(d).getUTCDay() === 1)
+    .map((d) => `<span style="left:${x(d) + 4}px">${nice(d)}</span>`).join("");
+  let h = `<div class="g" style="width:${LAB + W}px"><div class="row head"><div class="lab">Job / stage</div><div class="tl" style="width:${W}px"><div class="cols">${cols}</div>${heads}</div></div>`;
+  for (const j of jobs) {
+    const isOpen = open.has(j.id);
+    const dated = j.stages.filter((s) => s.start);
+    const seg = dated.map((s) => `<div class="b" style="left:${x(s.start)}px;width:${(diff(s.start, s.end) + 1) * DAY - 2}px;background:${colorOf(s.sub_name)}" title="${esc(s.name)}"></div>`).join("");
+    h += `<div class="row job"><div class="lab"><button data-job="${j.id}" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"} ${j.job_number && j.job_number !== "TEST" ? "#" + esc(j.job_number) + " " : ""}${esc(j.job_name)}</button>${j.test ? `<span class="pill warn">practice</span>` : ""}<a href="../buildout/?id=${j.id}">Sheet</a></div>
+      <div class="tl" style="width:${W}px"><div class="cols">${cols}</div>${seg}</div></div>`;
+    if (!isOpen) continue;
+    for (const s of j.stages) {
+      const wo = s.wo ? (s.wo.sent ? `<span class="pill ok">${esc(s.wo.status_name || "sent")}</span>` : "") : "";
+      const lab = `${s.locked ? "🔒 " : ""}${esc(s.name)}${wo}${s.done ? `<span class="pill">done</span>` : ""}`;
+      let bar = "";
+      if (s.start) {
+        const w = (diff(s.start, s.end) + 1) * DAY - 2;
+        const cls = s.done ? "done" : s.locked ? "lock" : "";
+        bar = `<div class="b ${cls}" tabindex="${s.done ? -1 : 0}" role="button" aria-label="Move ${esc(s.name)}, ${niceRange(s.start, s.end)}" data-sheet="${j.id}" data-stage="${esc(s.stage_key)}" data-start="${s.start}"
+          style="left:${x(s.start)}px;width:${w}px;background:${colorOf(s.sub_name)}">${s.locked ? "🔒" : ""}</div>
+          <span class="t" style="left:${x(s.start) + w + 8}px">${esc(s.sub_name || "No sub yet")} · ${niceRange(s.start, s.end)}</span>`;
+      } else bar = `<span class="t" style="left:8px">No dates yet</span>`;
+      h += `<div class="row stg"><div class="lab">${lab}</div><div class="tl" style="width:${W}px"><div class="cols">${cols}</div>${bar}</div></div>`;
+    }
+  }
+  h += `<div class="today" style="left:${LAB + x(t) + DAY / 2}px" title="Today"></div></div>`;
+  const subs = [...new Set(jobs.flatMap((j) => j.stages.map((s) => s.sub_name)))];
+  main.innerHTML = `<div class="tools"><span class="muted">Drag a stage bar to move it and everything after it (workdays only), or tap a bar to type the number of days. You'll see every change before anything moves. Plaster 🔒 stays put unless you choose to move it.</span>
+      <button class="btn alt" id="openAll">Open all</button><button class="btn alt" id="reload">Refresh</button></div>
+    <div class="scroll" id="sc">${h}</div>
+    <div class="legend">${subs.map((s) => `<span><i style="background:${colorOf(s)}"></i>${esc(s || "No sub yet")}</span>`).join("")}<span><i style="background:var(--today)"></i>Today</span></div>`;
+  const sc = $("#sc");
+  const keep = Number(sessionStorage.getItem("swp_sched_x") || NaN);
+  sc.scrollLeft = Number.isFinite(keep) ? keep : Math.max(0, x(t) - 4 * DAY);
+  sc.addEventListener("scroll", () => sessionStorage.setItem("swp_sched_x", String(sc.scrollLeft)));
+  $("#openAll").onclick = () => { const allOpen = jobs.every((j) => open.has(j.id)); jobs.forEach((j) => allOpen ? open.delete(j.id) : open.add(j.id)); saveOpen(); render(); };
+  $("#reload").onclick = () => load();
+}
+const saveOpen = () => localStorage.setItem("swp_sched_open", JSON.stringify([...open]));
+
+// ---------- drag + tap ----------
+let drag = null;
+main.addEventListener("click", (e) => {
+  const jb = e.target.closest("button[data-job]");
+  if (jb) { const id = jb.dataset.job; open.has(id) ? open.delete(id) : open.add(id); saveOpen(); render(); }
+});
+main.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest(".stg .b");
+  if (!b || b.classList.contains("done")) return;
+  e.preventDefault();
+  drag = { b, x0: e.clientX, left: parseFloat(b.style.left), moved: false, id: e.pointerId };
+  b.setPointerCapture(e.pointerId);
+});
+main.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0;
+  if (Math.abs(dx) > 6) drag.moved = true;
+  if (drag.moved) { drag.b.classList.add("drag"); drag.b.style.left = `${drag.left + Math.round(dx / DAY) * DAY}px`; }
+});
+const endDrag = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  d.b.classList.remove("drag");
+  const { sheet, stage, start } = d.b.dataset;
+  if (!d.moved) return openMove(sheet, stage, 0);
+  const days = Math.round((e.clientX - d.x0) / DAY);
+  const n = workdays(start, addDays(start, days));
+  d.b.style.left = `${d.left}px`;
+  if (n) openMove(sheet, stage, n);
+};
+main.addEventListener("pointerup", endDrag);
+main.addEventListener("pointercancel", (e) => { if (drag && e.pointerId === drag.id) { drag.b.style.left = `${drag.left}px`; drag.b.classList.remove("drag"); drag = null; } });
+main.addEventListener("keydown", (e) => {
+  const b = e.target.closest(".stg .b");
+  if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openMove(b.dataset.sheet, b.dataset.stage, 0); }
+});
+
+// ---------- move dialog ----------
+const dlg = $("#dlg");
+let mv = null;   // { sheet, stage, n, plaster, preview }
+$("#dlgCancel").onclick = () => dlg.close();
+dlg.addEventListener("close", () => { mv = null; });
+
+function stageInfo(sheet, stage) {
+  const j = data.jobs.find((x) => x.id === sheet);
+  return { j, s: j?.stages.find((x) => x.stage_key === stage) };
+}
+
+async function openMove(sheet, stage, n) {
+  const { j, s } = stageInfo(sheet, stage);
+  mv = { sheet, stage, n, plaster: s?.stage_key === "plaster", preview: null };
+  $("#dlgTitle").textContent = `${j?.job_name ?? ""}: move ${s?.name ?? ""}`;
+  if (!dlg.open) dlg.showModal();
+  if (!n) return stepper();
+  await preview();
+}
+
+function stepper() {
+  $("#dlgBody").innerHTML = `<p>How many workdays should it move? Use a minus number to move it earlier.</p>
+    <div class="stepper"><button class="btn alt" id="mMinus" aria-label="One day earlier">−</button><input id="mN" type="number" inputmode="numeric" value="${mv.n || 1}"><button class="btn alt" id="mPlus" aria-label="One day later">+</button></div>`;
+  $("#dlgMsg").textContent = "";
+  $("#dlgOk").textContent = "Show what moves";
+  $("#dlgOk").disabled = false;
+  $("#mMinus").onclick = () => { $("#mN").value = Number($("#mN").value || 0) - 1; };
+  $("#mPlus").onclick = () => { $("#mN").value = Number($("#mN").value || 0) + 1; };
+  $("#dlgOk").onclick = () => { const n = Math.trunc(Number($("#mN").value)); if (!n) { $("#dlgMsg").textContent = "Pick a number other than 0."; return; } mv.n = n; preview(); };
+  $("#mN").focus();
+}
+
+async function preview() {
+  $("#dlgBody").innerHTML = `<p class="muted">Working out what moves…</p>`;
+  $("#dlgOk").disabled = true; $("#dlgMsg").textContent = "";
+  try {
+    const p = await call({ action: "move_preview", sheet_id: mv.sheet, stage_key: mv.stage, workdays: mv.n, move_plaster: mv.plaster });
+    if (!mv) return;
+    mv.preview = p;
+    showPreview(p);
+  } catch (err) { $("#dlgBody").innerHTML = `<p>Couldn't work it out: ${esc(err.message)}</p>`; }
+}
+
+function showPreview(p) {
+  const dir = p.workdays > 0 ? "later" : "earlier";
+  const group = (kind) => p.items.filter((i) => i.kind === kind);
+  const row = (i) => `<label class="it"><input type="checkbox" data-id="${esc(i.id)}" ${i.stage ? `data-stage="${esc(i.stage)}"` : ""} checked>
+      <span><b>${esc(i.name)}</b>${i.kind === "work_order" && i.number ? ` <span class="muted">#${esc(i.number)}</span>` : ""}${i.sent ? `<span class="pill warn">sent, sub not told yet</span>` : ""}<br>
+      <span class="d">${niceFrom(i.from)} → ${niceFrom(i.to)}</span></span></label>`;
+  const st = group("stage"), wo = group("work_order"), tk = group("task");
+  const hasPlaster = !!p.plaster;
+  $("#dlgBody").innerHTML = `<p>Moving <b>${Math.abs(p.workdays)} workday${Math.abs(p.workdays) === 1 ? "" : "s"} ${dir}</b>.${p.test ? ` <span class="pill warn">practice copy: nothing goes to JobNimbus</span>` : p.built ? " Checked work orders and tasks are changed in JobNimbus too." : " This job isn't built in JobNimbus yet, so only the hub's dates change."}</p>
+    ${p.warnings.map((w) => `<div class="warnbox">${esc(w)}</div>`).join("")}
+    ${hasPlaster ? `<label class="it"><input type="checkbox" id="mvPlaster" ${p.move_plaster ? "checked" : ""}><span><b>Also move plaster</b> 🔒<br><span class="d">Plaster is set for ${nice(p.plaster)}. Leave this off to keep it.</span></span></label>` : ""}
+    ${st.length ? `<h3>Stages</h3>${st.map(row).join("")}` : `<p>Nothing to move.</p>`}
+    ${wo.length ? `<h3>Work orders</h3>${wo.map(row).join("")}` : ""}
+    ${tk.length ? `<h3>Tasks</h3>${tk.map(row).join("")}` : ""}
+    ${p.locked.length ? `<div class="lockbox"><b>Staying put:</b> ${p.locked.map((l) => `${esc(l.name)} (${esc(l.why)})`).join(", ")}</div>` : ""}`;
+  $("#dlgOk").textContent = "Move selected";
+  $("#dlgOk").disabled = !p.items.length;
+  // Unticking a stage unticks its tasks.
+  $("#dlgBody").querySelectorAll("input[data-id^='stage:']").forEach((c) => c.addEventListener("change", () => {
+    $("#dlgBody").querySelectorAll(`input[data-stage='${CSS.escape(c.dataset.id)}']`).forEach((t) => { t.checked = c.checked; });
+  }));
+  const pl = $("#mvPlaster");
+  if (pl) pl.onchange = () => { mv.plaster = pl.checked; preview(); };
+  $("#dlgOk").onclick = doMove;
+}
+
+async function doMove() {
+  const items = [...$("#dlgBody").querySelectorAll("input[data-id]:checked")].map((c) => c.dataset.id);
+  if (!items.length) { $("#dlgMsg").textContent = "Nothing is ticked."; return; }
+  $("#dlgOk").disabled = true; $("#dlgMsg").textContent = "Moving…";
+  try {
+    const r = await call({ action: "move", sheet_id: mv.sheet, stage_key: mv.stage, workdays: mv.n, move_plaster: mv.plaster, items });
+    const errs = r.errors || [];
+    $("#dlgBody").innerHTML = `<p><b>${errs.length ? "Moved, with problems." : "Done."}</b></p>
+      <ul>${(r.done || []).map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
+      ${errs.length ? `<div class="warnbox">These didn't change in JobNimbus:<ul>${errs.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div>` : ""}
+      ${r.test ? `<p class="muted">Practice copy: ${(r.would_send || []).length} JobNimbus change${(r.would_send || []).length === 1 ? "" : "s"} skipped on purpose.</p>` : ""}`;
+    $("#dlgMsg").textContent = "";
+    $("#dlgOk").textContent = "Close";
+    $("#dlgOk").disabled = false;
+    $("#dlgOk").onclick = () => dlg.close();
+    $("#dlgCancel").hidden = true;
+    dlg.addEventListener("close", () => { $("#dlgCancel").hidden = false; }, { once: true });
+    load();
+  } catch (err) { $("#dlgMsg").textContent = `That didn't work: ${err.message}`; $("#dlgOk").disabled = false; }
+}
+
+async function load() {
+  try {
+    data = await call({ action: "schedule" });
+    if (!open.size) data.jobs.forEach((j) => open.add(j.id));
+    render();
+  } catch (err) {
+    if (err.message === "signin") return signInForm();
+    if (err.message === "not_office") return signInForm("This page is for the owners.");
+    if (err.message === "owners_only") { main.innerHTML = `<div class="card"><h2>Owners only</h2><p>The construction schedule is just for Corey and Christie for now. <a href="../buildout/">Go to the Buildout sheets</a>.</p></div>`; return; }
+    main.innerHTML = `<div class="card"><p>Something went wrong (${esc(err.message)}). <button class="btn alt" id="again">Try again</button></p></div>`;
+    $("#again").onclick = load;
+  }
+}
+
+$("#signOut").onclick = async () => { await sb.auth.signOut(); route(); };
+async function route() {
+  const { data: { session } } = await sb.auth.getSession();
+  $("#signOut").hidden = !session;
+  if (!session) return signInForm();
+  load();
+}
+route();
+</script>
+</body>
+</html>

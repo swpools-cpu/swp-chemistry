@@ -51,6 +51,7 @@
 <header>
   <h1 id="title">Buildout Sheet</h1>
   <a href="./" id="toList" hidden>All sheets</a>
+  <a href="../schedule/" id="toSched" hidden>Schedule</a>
   <a href="../app/">Hub</a>
   <button class="link" id="signOut" hidden>Sign out</button>
 </header>
@@ -116,6 +117,7 @@ function signInForm(note = "") {
 async function showList() {
   $("#title").textContent = "Buildout Sheets";
   $("#toList").hidden = true; $("#bar").hidden = true;
+  try { $("#toSched").hidden = localStorage.getItem("swp_owner") !== "1"; } catch {}
   const { sheets } = await call({ action: "list" });
   main.innerHTML = `<div class="card"><h2>Start a sheet</h2>
       <form id="newForm" class="row"><label style="flex:1">Job number<input id="jobNo" inputmode="numeric" placeholder="e.g. 1666"></label>
@@ -155,6 +157,9 @@ function render() {
   const lines = s.prefill_log?.lines || {};
   $("#title").textContent = `#${s.job_number} ${s.job_name}`;
   $("#toList").hidden = false; $("#bar").hidden = false;
+  // Schedule page is for owners; remember it so the list view can show the link too.
+  try { localStorage.setItem("swp_owner", me?.owner ? "1" : "0"); } catch {}
+  $("#toSched").hidden = !me?.owner;
   const remodel = s.job_type === "Remodel";
   const draws = p.draws ? Object.values(p.draws) : [];
   main.innerHTML = `
