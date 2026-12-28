@@ -54,12 +54,12 @@ const STONES = {
     clean: "Total Klean (plus bleach if needed). <b>No Etch &amp; Clean.</b>", etch: false,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey or Christie.", rustOk: false, klean: "3 parts water to 1 part Klean",
-    seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Enhanced can darken gray stone a lot.", nanoPick: false },
+    seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Enhanced can darken gray stone a lot." },
   leuders: { name: "Leuders limestone", sub: "", stone: "Texas limestone, semi-porous.",
-    clean: "Total Klean (plus bleach if needed). then Etch &amp; Clean.", etch: true,
+    clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
-    seal: "Semi-porous stone: about 100 to 200 SF a gallon per coat. 2 coats." },
+    seal: "Semi-porous stone: about 100 to 200 SF a gallon per coat. 2 coats. Leuders only gets Natural (Invisible), never Enhanced." },
   trav: { name: "Travertine", sub: "", stone: "Porous calcium stone.",
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
@@ -69,9 +69,9 @@ const STONES = {
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "Rust Eraser only if the task calls for it. Never on polished or honed marble.", rustOk: true,
-    seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Enhanced is Corey's pick for sandblasted marble.", nanoPick: true },
+    seal: "Dense stone: about 200 to 400 SF a gallon per coat. 1 to 2 coats, until it stops soaking in. Marble always gets Enhanced (Nano)." },
   pavers: { name: "Concrete pavers", sub: "", stone: "Concrete, semi-porous. Efflorescence is common.",
-    clean: "Total Klean (plus bleach if needed).", etch: false,
+    clean: "Total Klean (plus bleach if needed). Etch &amp; Clean only if a water drop sits on top of new pavers.", etch: false, dropTest: true,
     efflo: "Total Prep at <b>4 water to 1 Prep</b>.", prep: "4 parts water to 1 part Prep",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
     seal: "Semi-porous: about 100 to 200 SF a gallon per coat. 2 coats. No Cobble Loc with Grip on driveways, or on pavers laid over a concrete slab." },
@@ -86,6 +86,18 @@ function guessStone(text) {
   if (/paver/.test(t)) return "pavers";
   return null;
 }
+// Sealer by stone (Corey Dec 28 2026). Same rule as the load-list function's sealerFor. Keep the two in step.
+//  Leuders: Natural only. Marble: Enhanced always. Travertine: Enhanced unless the homeowner picked Natural.
+//  Flagstone, pavers: the job's Sealer Type. A Sealer Type that breaks the rule: stone rule wins + call.
+function sealerFor(key, field) {
+  const f = /enhanc|nano/i.test(field || "") ? "nano" : /natural|invisible/i.test(field || "") ? "inv" : "";
+  if (key === "leuders") return { pick: "inv", conflict: f === "nano" ? "The job's Sealer Type says Enhanced, but Leuders only gets Natural." : "" };
+  if (key === "marble") return { pick: "nano", conflict: f === "inv" ? "The job's Sealer Type says Natural, but marble always gets Enhanced." : "" };
+  if (key === "trav") return { pick: f || "nano", conflict: "" };
+  return { pick: f, conflict: "" };
+}
+// Does this stone get Etch & Clean today? Pavers: only when a water drop sits on top of NEW pavers.
+const etchNow = (s, c) => s.etch || (s.dropTest && c.bead === "yes" && c.age === "new");
 
 const SAFETY = (flags, sealer) => `<div class="card alert"><h2>Safety first</h2><ul>
 <li>Goggles and chemical gloves for every product.${flags.rust ? " A respirator for Rust Eraser." : ""}${sealer === "inv" ? "" : " A respirator for the Enhanced sealer (Nano)."}</li>
@@ -104,9 +116,10 @@ ${flags.rust ? `<li><b>Rust Eraser:</b> never full strength. Heavy rust 1 water 
 
 function KIT(s, flags, area, gripHere, sealer, c) {
   const chem = [];
-  if (c.mildew === "yes" || !s.etch) chem.push("Total Klean");
-  if (c.mildew === "yes") chem.push("Bleach (12.5% liquid chlorine)");
-  if (s.etch) chem.push("Total Etch &amp; Clean");
+  const isNew = c.age === "new";
+  if (isNew ? c.dirty === "yes" : true) chem.push("Total Klean");
+  if (!isNew && c.mildew === "yes") chem.push("Bleach (12.5% liquid chlorine)");
+  if (etchNow(s, c) || (s.dropTest && c.bead !== "no")) chem.push("Total Etch &amp; Clean" + (s.etch ? "" : " (only if the drop test says so)"));
   if (c.haze === "yes") chem.push("Total Prep");
   if (flags.rust && s.rustOk) chem.push("Total Rust Eraser");
   if (gripHere) { chem.push("Extractor (if the deck was sealed before)", "Cobble Loc with Grip kit (Part A + Part B)"); }
@@ -132,10 +145,12 @@ const CLEAN_STEPS = (s, flags, c, area) => {
   const scrub = area === "deck" ? "use the surface cleaner" : "scrub with the Ryobi scrubber";
   const klean = s.klean || "2 parts water to 1 part Klean";
   const st = ["Sweep or blow off the area."];
-  if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
+  if (c.age === "new") {
+    st.push(`<b>New stone: rinse it with the pressure washer.</b> No full Total Klean wash.${c.dirty === "yes" ? ` Spots with dirt, grease or stains: <b>Total Klean</b> (${klean}) on those spots, then ${scrub} and rinse well.` : ""}`);
+  } else if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
   else if (!s.etch) st.push(`<b>Total Klean</b> (${klean}). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
   if (c.haze === "yes") st.push(`<b>Total Prep</b> (${s.prep || "2 parts water to 1 part Prep"}): wet the stone with fresh water first, apply, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.`);
-  if (s.etch) st.push(`<b>Etch &amp; Clean</b> (straight): enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.`);
+  if (etchNow(s, c)) st.push(`<b>Etch &amp; Clean</b> (straight): enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.`);
   if (flags.rust && s.rustOk) st.push(`<b>Rust Eraser (this task calls for it):</b> stone must be clean and <b>dry</b>, so let it dry after the rinse first. Spray it on, leave 10 to 20 minutes, brush heavy spots, rinse.`);
   // Between products (Corey, Dec 16): a full rinse before the next one goes on. Bleach left on the stone + an acid = chlorine gas.
   const between = (x, i) => {
@@ -146,13 +161,23 @@ const CLEAN_STEPS = (s, flags, c, area) => {
     return x + ` <b>Then rinse until no ${bleach ? "suds or bleach smell" : "product"} is left</b>${bleach ? ": bleach left on the stone plus the next product makes chlorine gas" : ""}. ${/^<b>Rust/.test(st[i + 1]) ? "" : " The stone can stay wet for the next step."}`;
   };
   for (let i = 0; i < st.length; i++) st[i] = between(st[i], i);
+  if (c.age === "new") st.push("New mortar and grout must be fully cured before sealing. If they still look dark or damp, call Corey or Christie.");
   st.push("Leave it to dry overnight.");
   return `<ol>${st.map((x) => `<li>${x}</li>`).join("")}</ol>`;
 };
-function QUESTIONS(c) {
+function QUESTIONS(c, s) {
   const yn = (k, q) => `<p style="margin:8px 0 2px"><b>${q}</b></p><div class="seg" data-q="${k}">
     <button data-v="yes" aria-pressed="${c[k] === "yes"}">Yes</button><button data-v="no" aria-pressed="${c[k] === "no"}">No</button></div>`;
-  return `<div class="card"><h2>Look at the stone</h2>${yn("mildew", "Any algae or mildew?")}${yn("haze", "Any white haze (efflorescence)?")}</div>`;
+  return `<div class="card"><h2>Look at the stone</h2>${c.age === "new" ? yn("dirty", "Any dirt, grease or stains on it?") : yn("mildew", "Any algae or mildew?")}${yn("haze", "Any efflorescence or calcium buildup (white haze or crust)?")}${s && s.dropTest ? yn("bead", "Drip some water on the pavers. Does it sit on top instead of soaking in?") : ""}</div>`;
+}
+const qKeys = (c, s) => [c.age === "new" ? "dirty" : "mildew", "haze", ...(s && s.dropTest ? ["bead"] : [])];
+function ageCard(scan, area) {
+  const a = scan && scan[area === "deck" ? "deck" : "coping"];
+  if (!a) return `<div class="card note"><p style="margin:0">Couldn't check the job's contract. Treat it as existing stone (full Total Klean wash). <b>Not sure? Call Corey or Christie.</b></p></div>`;
+  const why = (a.why || []).slice(0, 2).map(esc).join("; ");
+  if (a.age === "new") return `<div class="card note"><h2>New stone</h2><p style="margin:0">We installed it (${why}). Rinse and blow off, no full Total Klean wash.</p></div>`;
+  if (a.age === "existing") return `<div class="card note"><h2>Existing stone</h2><p style="margin:0">Going by the contract, this stone was already there. Full Total Klean wash first.</p></div>`;
+  return `<div class="card alert"><p style="margin:0"><b>Couldn't tell from the contract if this stone is new</b> (${why}). Treat it as existing stone, and call Corey or Christie if it looks brand new.</p></div>`;
 }
 
 const SEAL_STEPS = `<ol>
@@ -235,7 +260,7 @@ const SAVE_MSG = {
   kept: (c) => `The job's Coping Selection says "${esc(c)}". Left as it is.`,
   note: (c) => `<b>That doesn't match the job's Coping Selection ("${esc(c)}").</b> Corey and Christie got a note on the job to check. If you're not sure, call them before you start.`,
 };
-function stoneStatus(key, field) {
+function stoneStatus(key, field, fromRec) {
   const notSure = ` <b>Not sure? Call Corey or Christie.</b>`;
   if (!key) return `<p class="muted">${field ? `Couldn't tell the stone from "${esc(field)}".` : "The job doesn't say which stone this is."} Tap the stone above.${notSure}</p>`;
   const canSave = area === "coping" && D.job && D.job.jn_id;
@@ -243,7 +268,7 @@ function stoneStatus(key, field) {
   const sv = (pick.saved || {})[key];
   if (sv) return `<p class="muted" style="margin-bottom:0">${STONES[key].name} confirmed. ${SAVE_MSG[sv] ? SAVE_MSG[sv](D.job.coping) : ""}</p>`;
   if (saving) return `<p class="muted">Saving…</p>`;
-  return `<p class="muted">${pick[area] ? "Picked by you." : "From the job's Coping Selection."} Is this the stone?</p>
+  return `<p class="muted">${pick[area] ? "Picked by you." : fromRec ? "From the contract (the job's Coping Selection is blank)." : "From the job's Coping Selection."} Is this the stone?</p>
     <button class="btn" id="confirmStone">Yes, it's ${esc(STONES[key].name)}</button>
     <p class="muted" style="margin-bottom:0">Not this one? Tap the right stone above.${notSure}</p>
     ${saveErr ? `<p class="muted"><b>Couldn't save to JobNimbus (${esc(saveErr)}). The card below is still right. Tell Corey or Christie the stone.</b></p>` : ""}`;
@@ -266,9 +291,13 @@ function render() {
   const hasDeck = !!job.decking, hasCoping = !!job.coping;
   if (!hasCoping && hasDeck && area === "coping" && !pick.areaSet) area = "deck";
   const field = area === "deck" ? job.decking : job.coping;
-  const key = pick[area] || guessStone(field);
+  const scan = job.scan || null;
+  const recKey = area === "coping" && !guessStone(field) && scan && scan.recordsStone ? scan.recordsStone : null;
+  const key = pick[area] || guessStone(field) || recKey;
   const s = key && STONES[key];
-  const sealer = /enhanc/i.test(job.sealer || "") ? "nano" : /natural/i.test(job.sealer || "") ? "inv" : "";
+  const sf = sealerFor(key, job.sealer), sealer = sf.pick;
+  cond.age = D.job ? ((scan && scan[area === "deck" ? "deck" : "coping"]) || {}).age || "existing" : "";
+  if (cond.age !== "new") cond.age = "existing";
   const sealName = sealer === "nano" ? "Enhanced: Stone Show Nano Enhancer (darker \"wet\" look)" : sealer === "inv" ? "Natural: Stone Show H2O Invisible (keeps the stone's own look)" : "";
   const gripHere = s && s.grip && flags.grip && area === "deck";
 
@@ -281,16 +310,18 @@ function render() {
   h += `<div class="card"><h2>What are you sealing?</h2>
     <div class="seg" id="area"><button data-a="coping" aria-pressed="${area === "coping"}">Coping</button><button data-a="deck" aria-pressed="${area === "deck"}">Pool deck / patio</button></div>
     <div class="seg" id="stone">${Object.entries(STONES).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === key}">${esc(v.name)}</button>`).join("")}</div>
-    ${stoneStatus(key, field)}</div>`;
+    ${stoneStatus(key, field, !!recKey && !pick[area])}</div>`;
   if (s) {
     h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
       ${flags.rust ? `<h3>Rust</h3><p style="margin:0">${s.rust}${!s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>` : ""}
-      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble Loc with Grip</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>${s.nanoPick && sealer !== "nano" ? ". Corey's pick for sandblasted marble is Enhanced." : "."}` : `<b>Sealer Type isn't filled in on the job. Call Corey or Christie before sealing.</b>${s.nanoPick ? " (Corey's pick for sandblasted marble is Enhanced.)" : ""}`} ${gripHere ? "" : s.seal}</p></div>`;
+      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble Loc with Grip</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>.${sf.conflict ? ` <b>${esc(sf.conflict)} Call Corey or Christie before sealing.</b>` : ""}` : `<b>Sealer Type isn't filled in on the job. It's the homeowner's pick for this stone: call Corey or Christie before sealing.</b>`} ${gripHere ? "" : s.seal}</p></div>`;
+    if (D.job) h += ageCard(scan, area);
+    if (area === "coping" && scan && scan.mismatch && !pick.coping) h += `<div class="card alert"><p style="margin:0"><b>The stone doesn't match the job records.</b> Coping Selection says "${esc(scan.mismatch.field)}", but ${esc(scan.mismatch.records)}. Call Corey or Christie before you start.</p></div>`;
     if (D.job && D.job.lat != null) h += wxCard(gripHere);
     h += SAFETY(flags, sealer);
-    h += QUESTIONS(cond);
+    h += QUESTIONS(cond, s);
     h += KIT(s, flags, area, gripHere, sealer, cond);
-    h += cond.mildew && cond.haze ? `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags, cond, area)}</div>` : `<div class="card"><h2>Day 1: clean</h2><p class="muted" style="margin:0">Answer the two questions above and the cleaning steps show here.</p></div>`;
+    h += qKeys(cond, s).every((k) => cond[k]) ? `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags, cond, area)}</div>` : `<div class="card"><h2>Day 1: clean</h2><p class="muted" style="margin:0">Answer the questions above and the cleaning steps show here.</p></div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
     if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble Loc with Grip. It only goes on <b>travertine pool decks and steps</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
   }
@@ -300,7 +331,7 @@ function render() {
   $("#stone").onclick = (e) => { const b = e.target.closest("button"); if (!b) return;
     if (area === "coping" && D.job && D.job.jn_id) confirmStone(b.dataset.k); else { pick[area] = b.dataset.k; save(); render(); } };
   main.querySelectorAll("[data-q]").forEach((g) => g.onclick = (e) => { const b = e.target.closest("button"); if (b) { cond[g.dataset.q] = b.dataset.v; render(); } });
-  const cb = $("#confirmStone"); if (cb) cb.onclick = () => confirmStone(pick.coping || guessStone(D.job && D.job.coping));
+  const cb = $("#confirmStone"); if (cb) cb.onclick = () => confirmStone(pick.coping || guessStone(D.job && D.job.coping) || (D.job && D.job.scan && D.job.scan.recordsStone));
 }
 const pkey = () => "swp_stone_pick_" + (q.get("job") || q.get("task") || "none");
 function save() { try { localStorage.setItem(pkey(), JSON.stringify({ pick, area })); } catch {} }
