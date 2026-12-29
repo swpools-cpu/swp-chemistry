@@ -64,7 +64,7 @@ const STONES = {
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
     rust: "Rust Eraser only if the task calls for it.", rustOk: true,
-    seal: "Porous stone: about 75 to 125 SF a gallon per coat. 2 coats.", grip: true },
+    seal: "Porous stone: about 75 to 125 SF a gallon per coat. 2 coats. Enhanced or Natural, whichever the homeowner picked for this travertine.", grip: true },
   marble: { name: "Marble", sub: "all, including sandblasted", stone: "Dense calcium stone.",
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
@@ -87,13 +87,12 @@ function guessStone(text) {
   return null;
 }
 // Sealer by stone (Corey Dec 28 2026). Same rule as the load-list function's sealerFor. Keep the two in step.
-//  Leuders: Natural only. Marble: Enhanced always. Travertine: Enhanced unless the homeowner picked Natural.
-//  Flagstone, pavers: the job's Sealer Type. A Sealer Type that breaks the rule: stone rule wins + call.
+//  Leuders: Natural only. Marble: Enhanced always.
+//  Travertine, flagstone, pavers: the job's Sealer Type (the homeowner's pick; blank = call. Travertine: Corey Dec 29 2026). A Sealer Type that breaks the rule: stone rule wins + call.
 function sealerFor(key, field) {
   const f = /enhanc|nano/i.test(field || "") ? "nano" : /natural|invisible/i.test(field || "") ? "inv" : "";
   if (key === "leuders") return { pick: "inv", conflict: f === "nano" ? "The job's Sealer Type says Enhanced, but Leuders only gets Natural." : "" };
   if (key === "marble") return { pick: "nano", conflict: f === "inv" ? "The job's Sealer Type says Natural, but marble always gets Enhanced." : "" };
-  if (key === "trav") return { pick: f || "nano", conflict: "" };
   return { pick: f, conflict: "" };
 }
 // Does this stone get Etch & Clean today? Pavers: only when a water drop sits on top of NEW pavers.
@@ -148,7 +147,7 @@ const CLEAN_STEPS = (s, flags, c, area) => {
   if (c.age === "new") {
     st.push(`<b>New stone: rinse it with the pressure washer.</b> No full Total Klean wash.${c.dirty === "yes" ? ` Spots with dirt, grease or stains: <b>Total Klean</b> (${klean}) on those spots, then ${scrub} and rinse well.` : ""}`);
   } else if (c.mildew === "yes") st.push(`<b>Total Klean with bleach</b> (${klean}, plus 1 part 12.5% liquid chlorine to 4 parts of that mix). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
-  else if (!s.etch) st.push(`<b>Total Klean</b> (${klean}). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
+  else st.push(`<b>Total Klean</b> (${klean}). Pump sprayer. Leave it on 5 to 10 minutes and don't let it dry, then ${scrub} and rinse well.`);
   if (c.haze === "yes") st.push(`<b>Total Prep</b> (${s.prep || "2 parts water to 1 part Prep"}): wet the stone with fresh water first, apply, leave 3 to 5 minutes, don't let it dry. Rinse, repeat if needed, then pressure wash.`);
   if (etchNow(s, c)) st.push(`<b>Etch &amp; Clean</b> (straight): enough to fizz, not puddle. Leave 10 to 20 minutes, keep it damp with a light mist, then pressure wash off.`);
   if (flags.rust && s.rustOk) st.push(`<b>Rust Eraser (this task calls for it):</b> stone must be clean and <b>dry</b>, so let it dry after the rinse first. Spray it on, leave 10 to 20 minutes, brush heavy spots, rinse.`);
