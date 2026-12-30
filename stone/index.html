@@ -53,7 +53,7 @@ const STONES = {
   flag: { name: "Flagstone", sub: "Oklahoma, Silver Mist, Arizona Rosa", stone: "Sandstone, porous. Silver Mist is the gray one, Arizona Rosa is pink.",
     clean: "Total Klean (plus bleach if needed). <b>No Etch &amp; Clean.</b>", etch: false,
     efflo: "Total Prep at 2 water to 1 Prep, only if there's a lot.",
-    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey or Christie.", rustOk: false, klean: "3 parts water to 1 part Klean",
+    rust: "<b>Never use Rust Eraser on flagstone.</b> Call Corey.", rustOk: false, klean: "3 parts water to 1 part Klean",
     seal: "Porous stone: about 75 to 125 SF a gallon per coat. Plan on 2 coats. Test a spot first on Silver Mist: Enhanced can darken gray stone a lot." },
   leuders: { name: "Leuders limestone", sub: "", stone: "Texas limestone, semi-porous.",
     clean: "Total Klean (plus bleach if needed), then <b>always Etch &amp; Clean</b>.", etch: true,
@@ -111,7 +111,7 @@ ${flags.rust ? `<li><b>Rust Eraser:</b> never full strength. Heavy rust 1 water 
 <li>Stone Show sealers: stone and air 45°F or warmer, and staying above 45°F until dry.${flags.grip ? " Cobble Loc with Grip: 50°F or warmer." : ""}</li>
 <li>Seal on a cool, dry surface. If the stone is hot from the sun, wet it down and let it dry first. No rain until it's dry.</li>
 <li><b>Most jobs are two days:</b> clean on Day 1, seal on Day 2. The stone must be completely dry before sealing.</li>
-<li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey or Christie.</li></ul></div>`;
+<li>If water doesn't soak into the stone, it has old sealer on it. Stop and call Corey.</li></ul></div>`;
 
 function KIT(s, flags, area, gripHere, sealer, c) {
   const chem = [];
@@ -160,7 +160,7 @@ const CLEAN_STEPS = (s, flags, c, area) => {
     return x + ` <b>Then rinse until no ${bleach ? "suds or bleach smell" : "product"} is left</b>${bleach ? ": bleach left on the stone plus the next product makes chlorine gas" : ""}. ${/^<b>Rust/.test(st[i + 1]) ? "" : " The stone can stay wet for the next step."}`;
   };
   for (let i = 0; i < st.length; i++) st[i] = between(st[i], i);
-  if (c.age === "new") st.push("New mortar and grout must be fully cured before sealing. If they still look dark or damp, call Corey or Christie.");
+  if (c.age === "new") st.push("New mortar and grout must be fully cured before sealing. If they still look dark or damp, call Corey.");
   st.push("Leave it to dry overnight.");
   return `<ol>${st.map((x) => `<li>${x}</li>`).join("")}</ol>`;
 };
@@ -172,11 +172,11 @@ function QUESTIONS(c, s) {
 const qKeys = (c, s) => [c.age === "new" ? "dirty" : "mildew", "haze", ...(s && s.dropTest ? ["bead"] : [])];
 function ageCard(scan, area) {
   const a = scan && scan[area === "deck" ? "deck" : "coping"];
-  if (!a) return `<div class="card note"><p style="margin:0">Couldn't check the job's contract. Treat it as existing stone (full Total Klean wash). <b>Not sure? Call Corey or Christie.</b></p></div>`;
+  if (!a) return `<div class="card note"><p style="margin:0">Couldn't check the job's contract. Treat it as existing stone (full Total Klean wash). <b>Not sure? Call Corey.</b></p></div>`;
   const why = (a.why || []).slice(0, 2).map(esc).join("; ");
   if (a.age === "new") return `<div class="card note"><h2>New stone</h2><p style="margin:0">We installed it (${why}). Rinse and blow off, no full Total Klean wash.</p></div>`;
   if (a.age === "existing") return `<div class="card note"><h2>Existing stone</h2><p style="margin:0">Going by the contract, this stone was already there. Full Total Klean wash first.</p></div>`;
-  return `<div class="card alert"><p style="margin:0"><b>Couldn't tell from the contract if this stone is new</b> (${why}). Treat it as existing stone, and call Corey or Christie if it looks brand new.</p></div>`;
+  return `<div class="card alert"><p style="margin:0"><b>Couldn't tell from the contract if this stone is new</b> (${why}). Treat it as existing stone, and call Corey if it looks brand new.</p></div>`;
 }
 
 const SEAL_STEPS = `<ol>
@@ -251,16 +251,16 @@ function wxCard(gripHere) {
   if (WX.rain >= 40) warn.push(`Up to ${WX.rain}% chance of rain. Don't seal unless it will be dry before the rain.`);
   return `<div class="card ${warn.length ? "alert" : "note"}"><h2>Weather, next 24 hours</h2>
     <p style="margin:0">Low ${WX.min}°F, high ${WX.max}°F, rain chance up to ${WX.rain}%.</p>
-    ${warn.length ? `<ul>${warn.map((w) => `<li><b>${w}</b></li>`).join("")}</ul><p class="muted" style="margin:0">Cleaning is fine. Call Corey or Christie before sealing.</p>` : `<p class="muted" style="margin:0">Good for sealing.</p>`}</div>`;
+    ${warn.length ? `<ul>${warn.map((w) => `<li><b>${w}</b></li>`).join("")}</ul><p class="muted" style="margin:0">Cleaning is fine. Call Corey before sealing.</p>` : `<p class="muted" style="margin:0">Good for sealing.</p>`}</div>`;
 }
 const SAVE_MSG = {
   filled: () => "Saved to the job's Coping Selection in JobNimbus.",
   matches: () => "Matches the job's Coping Selection.",
   kept: (c) => `The job's Coping Selection says "${esc(c)}". Left as it is.`,
-  note: (c) => `<b>That doesn't match the job's Coping Selection ("${esc(c)}").</b> Corey and Christie got a note on the job to check. If you're not sure, call them before you start.`,
+  note: (c) => `<b>That doesn't match the job's Coping Selection ("${esc(c)}").</b> Corey got a note on the job to check. If you're not sure, call Corey before you start.`,
 };
 function stoneStatus(key, field, fromRec) {
-  const notSure = ` <b>Not sure? Call Corey or Christie.</b>`;
+  const notSure = ` <b>Not sure? Call Corey.</b>`;
   if (!key) return `<p class="muted">${field ? `Couldn't tell the stone from "${esc(field)}".` : "The job doesn't say which stone this is."} Tap the stone above.${notSure}</p>`;
   const canSave = area === "coping" && D.job && D.job.jn_id;
   if (!canSave) return `<p class="muted">${pick[area] ? "Picked by you." : "From the job's " + (area === "deck" ? "Decking" : "Coping") + " Selection."}${notSure}</p>`;
@@ -270,7 +270,7 @@ function stoneStatus(key, field, fromRec) {
   return `<p class="muted">${pick[area] ? "Picked by you." : fromRec ? "From the contract (the job's Coping Selection is blank)." : "From the job's Coping Selection."} Is this the stone?</p>
     <button class="btn" id="confirmStone">Yes, it's ${esc(STONES[key].name)}</button>
     <p class="muted" style="margin-bottom:0">Not this one? Tap the right stone above.${notSure}</p>
-    ${saveErr ? `<p class="muted"><b>Couldn't save to JobNimbus (${esc(saveErr)}). The card below is still right. Tell Corey or Christie the stone.</b></p>` : ""}`;
+    ${saveErr ? `<p class="muted"><b>Couldn't save to JobNimbus (${esc(saveErr)}). The card below is still right. Tell Corey the stone.</b></p>` : ""}`;
 }
 let saving = false, saveErr = "";
 async function confirmStone(k) {
@@ -312,17 +312,17 @@ function render() {
     ${stoneStatus(key, field, !!recKey && !pick[area])}</div>`;
   if (s) {
     h += `<div class="card"><h2>${esc(s.name)}${s.sub ? ` <span class="muted">(${esc(s.sub)})</span>` : ""}</h2><p class="muted" style="margin:0">${s.stone}</p>
-      ${flags.rust ? `<h3>Rust</h3><p style="margin:0">${s.rust}${!s.rustOk ? " <b>The task mentions rust: call Corey or Christie before doing anything.</b>" : ""}</p>` : ""}
-      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble Loc with Grip</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>.${sf.conflict ? ` <b>${esc(sf.conflict)} Call Corey or Christie before sealing.</b>` : ""}` : `<b>Sealer Type isn't filled in on the job. It's the homeowner's pick for this stone: call Corey or Christie before sealing.</b>`} ${gripHere ? "" : s.seal}</p></div>`;
+      ${flags.rust ? `<h3>Rust</h3><p style="margin:0">${s.rust}${!s.rustOk ? " <b>The task mentions rust: call Corey before doing anything.</b>" : ""}</p>` : ""}
+      <h3>Seal</h3><p style="margin:0">${gripHere ? "<b>Cobble Loc with Grip</b> (see below)." : sealName ? `<b>${esc(sealName)}</b>.${sf.conflict ? ` <b>${esc(sf.conflict)} Call Corey before sealing.</b>` : ""}` : `<b>Sealer Type isn't filled in on the job. It's the homeowner's pick for this stone: call Corey before sealing.</b>`} ${gripHere ? "" : s.seal}</p></div>`;
     if (D.job) h += ageCard(scan, area);
-    if (area === "coping" && scan && scan.mismatch && !pick.coping) h += `<div class="card alert"><p style="margin:0"><b>The stone doesn't match the job records.</b> Coping Selection says "${esc(scan.mismatch.field)}", but ${esc(scan.mismatch.records)}. Call Corey or Christie before you start.</p></div>`;
+    if (area === "coping" && scan && scan.mismatch && !pick.coping) h += `<div class="card alert"><p style="margin:0"><b>The stone doesn't match the job records.</b> Coping Selection says "${esc(scan.mismatch.field)}", but ${esc(scan.mismatch.records)}. Call Corey before you start.</p></div>`;
     if (D.job && D.job.lat != null) h += wxCard(gripHere);
     h += SAFETY(flags, sealer);
     h += QUESTIONS(cond, s);
     h += KIT(s, flags, area, gripHere, sealer, cond);
     h += qKeys(cond, s).every((k) => cond[k]) ? `<div class="card"><h2>Day 1: clean</h2>${CLEAN_STEPS(s, flags, cond, area)}</div>` : `<div class="card"><h2>Day 1: clean</h2><p class="muted" style="margin:0">Answer the questions above and the cleaning steps show here.</p></div>`;
     h += gripHere ? GRIP_STEPS : `<div class="card"><h2>Day 2: seal</h2>${SEAL_STEPS}</div>`;
-    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble Loc with Grip. It only goes on <b>travertine pool decks and steps</b>, never coping or driveways. If this isn't a travertine deck, call Corey or Christie.</p></div>`;
+    if (flags.grip && !gripHere) h += `<div class="card note"><p style="margin:0">The task mentions Cobble Loc with Grip. It only goes on <b>travertine pool decks and steps</b>, never coping or driveways. If this isn't a travertine deck, call Corey.</p></div>`;
   }
   h += s ? `<details class="card"><summary>Mixes, weather and timing</summary>${MORE(s, flags)}</details>` : SAFETY(flags, "");
   main.innerHTML = h;
